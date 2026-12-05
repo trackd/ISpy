@@ -38,6 +38,67 @@ BeforeAll {
 }
 
 Describe 'Assembly upgrade compatibility assessment' {
+    It 'Classifies added abstract accessors as breaking but permits concrete accessors' {
+        foreach ($declaration in @('public interface Api', 'public abstract class Api')) {
+            $abstract = if ($declaration -like '*abstract*') { 'abstract ' } else { '' }
+            $pair = New-CompatibilityPair "$declaration { public ${abstract}int Value { get; } }" `
+                "$declaration { public ${abstract}int Value { get; set; } }"
+            $report = Test-AssemblyCompatibility $pair.Before $pair.After -IncludeMetadata -ErrorAction Stop
+            $finding = @($report.Findings | Where-Object RuleId -EQ AbstractAccessorAdded)
+            $finding.Count | Should -Be 1
+            $finding[0].Severity | Should -Be Breaking
+            $finding[0].Impact.ToString() | Should -Be 'Binary, Source'
+        }
+        $pair = New-CompatibilityPair 'public class Api { public int Value { get; } }' `
+            'public class Api { public int Value { get; set; } }'
+        (Test-AssemblyCompatibility $pair.Before $pair.After -ErrorAction Stop).HasBreakingChanges | Should -BeFalse
+    }
+
+    It 'Reviews dynamic annotations without reporting changed CLR signatures' {
+        $source = 'public class Api { public object Echo(object value) => value; public System.Collections.Generic.List<object> Items(System.Collections.Generic.List<object> values) => values; public (object[], object) Pair() => default; }'
+        $pair = New-CompatibilityPair $source ($source.Replace('object', 'dynamic'))
+        $report = Test-AssemblyCompatibility $pair.Before $pair.After -ErrorAction Stop
+        $report.HasBreakingChanges | Should -BeFalse
+        $report.RequiresReview | Should -BeTrue
+        @($report.Findings | Where-Object RuleId -In ReturnOrValueTypeChanged,ParameterTypeChanged,SignatureChanged).Count | Should -Be 0
+        @($report.Findings | Where-Object RuleId -EQ ParameterAnnotationChanged).Count | Should -Be 2
+    }
+
+    It 'Fails rather than reporting clean compatibility when a public contract dependency is missing' {
+        $dependency = New-CompatibilityPair 'public class MissingModel {}' 'public class MissingModel {}' -AssemblyName MissingContract
+        $pair = New-CompatibilityPair 'public class Api { public MissingModel Read() => null; }' `
+            'public class Api { public MissingModel Read() => null; }' -AdditionalReferences $dependency.Before
+        foreach ($command in @('Compare-Assembly', 'Test-AssemblyCompatibility')) {
+            $readErrors = @()
+            @(& $command $pair.Before $pair.After -ErrorAction SilentlyContinue -ErrorVariable readErrors).Count | Should -Be 0
+            $readErrors.Count | Should -Be 1
+            $readErrors[0].Exception.ToString() | Should -Match MissingContract
+        }
+    }
+
+    It 'Labels reordered attribute null transitions using the matching snapshot side' {
+        $definitions = 'using System; public class FirstAttribute : Attribute {} public class MarkAttribute : Attribute { public string Label { get; set; } } '
+        foreach ($values in @(@('null', '"after"'), @('"before"', 'null'))) {
+            $pair = New-CompatibilityPair ($definitions + "[First, Mark(Label=$($values[0]))] public class Api {}") `
+                ($definitions + "[Mark(Label=$($values[1])), First] public class Api {}")
+            $finding = (Test-AssemblyCompatibility $pair.Before $pair.After -ErrorAction Stop).Findings | Where-Object Identity -EQ 'T:Api'
+            $finding.Changes.Count | Should -Be 1
+            $finding.Changes[0].Subject | Should -Be 'MarkAttribute.Label'
+        }
+    }
+
+    It 'Keeps generated member metadata inventory when source is requested with IncludeAll <includeAll>' -ForEach @(
+        @{ includeAll = $false }
+        @{ includeAll = $true }
+    ) {
+        $pair = New-CompatibilityPair 'public delegate int Handler(int value); public record Model(int Value); public class Api { public System.Func<int> Build() => () => 1; }' `
+            'public delegate long Handler(int value); public record Model(long Value); public class Api { public System.Func<System.Func<int>> Build() => () => () => 2; }'
+        $metadata = @(Compare-Assembly $pair.Before $pair.After -IncludeAll:$includeAll -ErrorAction Stop)
+        $source = @(Compare-Assembly $pair.Before $pair.After -IncludeAll:$includeAll -IncludeSource -ErrorAction Stop)
+        foreach ($identity in $metadata.Identity) { $source.Identity | Should -Contain $identity }
+        ($source | Where-Object Identity -EQ 'M:Handler.Invoke(System.Int32)').After.Type.FullName | Should -Be 'System.Int64'
+    }
+
     It 'Excludes generated regex implementation name churn from the public default using source mode <includeSource>' -ForEach @(
         @{ includeSource = $false }
         @{ includeSource = $true }
@@ -70,19 +131,19 @@ namespace System.Text.RegularExpressions.Generated {
     It 'Detects defining assembly changes in return and parameter types including generic arguments' {
         $a = New-CompatibilityPair 'namespace N { public class Model {} }' 'namespace N { public class Model {} }' -AssemblyName ScopeA
         $b = New-CompatibilityPair 'namespace N { public class Model {} }' 'namespace N { public class Model {} }' -AssemblyName ScopeB
-        $api = 'public class Api { public N.Model Get() => null; public void Read(N.Model value) {} public System.Collections.Generic.List<N.Model> GetMany() => null; public void ReadMany(System.Collections.Generic.List<N.Model> values) {} }'
+        $api = 'public class Api { public N.Model Get() => null; public void Read(N.Model value) {} public System.Collections.Generic.List<N.Model> GetMany() => null; public void ReadMany(System.Collections.Generic.List<N.Model> values) {} public (N.Model, int) GetPair() => default; public void ReadPair((N.Model, int) value) {} }'
         $pair = New-CompatibilityPair $api $api -BeforeReferences $a.Before -AfterReferences $b.After
         foreach ($path in @($pair.Before, $pair.After)) {
             Copy-Item -LiteralPath $a.Before, $b.After -Destination (Split-Path $path)
         }
         $report = Test-AssemblyCompatibility $pair.Before $pair.After -IncludeMetadata -ErrorAction Stop
         $report.HasBreakingChanges | Should -BeTrue
-        foreach ($method in @('Get', 'GetMany')) {
+        foreach ($method in @('Get', 'GetMany', 'GetPair')) {
             $finding = @($report.Findings | Where-Object { $_.RuleId -eq 'ReturnOrValueTypeChanged' -and $_.Metadata.Before.Name -eq $method })
             $finding.Count | Should -Be 1
             $finding[0].Severity | Should -Be Breaking
         }
-        @($report.Findings | Where-Object RuleId -EQ ParameterTypeChanged).Count | Should -Be 2
+        @($report.Findings | Where-Object RuleId -EQ ParameterTypeChanged).Count | Should -Be 3
         $get = Compare-Assembly -IncludeMetadata $pair.Before $pair.After -ErrorAction Stop | Where-Object Identity -EQ 'M:Api.Get'
         $get.Before.Type.Assembly.Name | Should -Be ScopeA
         $get.After.Type.Assembly.Name | Should -Be ScopeB
@@ -503,6 +564,7 @@ public sealed class Extensible {} public abstract class Concrete {}
         $target = New-CompatibilityPair 'public class Moved {}' 'public class Moved {}' -AssemblyName ForwardTarget
         $pair = New-CompatibilityPair 'public class Moved {}' `
             '[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(Moved))]' -AdditionalReferences $target.After
+        Copy-Item -LiteralPath $target.After -Destination (Split-Path $pair.After)
         $report = Test-AssemblyCompatibility $pair.Before $pair.After -IncludeMetadata -IncludeInformation -ErrorAction Stop
         $finding = @($report.Findings | Where-Object Identity -EQ 'T:Moved')
         $finding.Count | Should -Be 1

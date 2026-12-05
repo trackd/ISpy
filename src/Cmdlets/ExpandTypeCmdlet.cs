@@ -522,9 +522,12 @@ public class ExpandTypeCmdlet : PSCmdlet, IDisposable {
         }
 
         EntityHandle[] handles;
+        string[] methodNames;
         if (!string.IsNullOrEmpty(MethodName) && entity is ITypeDefinition methodOwner) {
-            handles = [.. methodOwner.Methods.Where(method => !method.MetadataToken.IsNil
-                && string.Equals(method.Name, MethodName, StringComparison.OrdinalIgnoreCase)).Select(method => method.MetadataToken)];
+            IMethod[] methods = [.. methodOwner.Methods.Where(method => !method.MetadataToken.IsNil
+                && string.Equals(method.Name, MethodName, StringComparison.OrdinalIgnoreCase))];
+            handles = [.. methods.Select(method => method.MetadataToken)];
+            methodNames = [.. methods.Select(method => method.Name)];
             if (handles.Length == 0) {
                 WriteError(new ErrorRecord(new ArgumentException($"Method '{MethodName}' was not found."),
                     "MethodNotFound", ErrorCategory.ObjectNotFound, MethodName));
@@ -533,13 +536,13 @@ public class ExpandTypeCmdlet : PSCmdlet, IDisposable {
         }
         else {
             handles = [entity.MetadataToken];
+            methodNames = entity is IMethod method ? [method.Name] : [];
         }
 
         string source = entity is ITypeDefinition type && string.IsNullOrEmpty(MethodName)
             ? decompiler.DecompileTypeAsString(type.FullTypeName)
             : decompiler.DecompileAsString(handles);
         string? typeName = entity is ITypeDefinition definition ? definition.FullName : entity.DeclaringTypeDefinition?.FullName;
-        string[] methodNames = entity is IMethod method ? [method.Name] : [];
         int[] tokens = [.. handles.Select(MetadataTokens.GetToken)];
         if (UseSourceCache)
             DecompiledSourceCache.Store(assemblyPath, cacheIdentity, source, decompiler,
@@ -648,8 +651,13 @@ public class ExpandTypeCmdlet : PSCmdlet, IDisposable {
             return Decompiler;
 
         string normalizedPath = GetResolvedAssemblyPath(assemblyPath);
-        if (_decompilerCache.TryGetValue(normalizedPath, out CSharpDecompiler? cachedDecompiler))
-            return cachedDecompiler;
+        if (_decompilerCache.TryGetValue(normalizedPath, out CSharpDecompiler? cachedDecompiler)) {
+            if (DecompilerFactory.TryGetResolver(cachedDecompiler, out TrackedAssemblyResolver? resolver)
+                && resolver is not null && resolver.IsCurrent)
+                return cachedDecompiler;
+            _decompilerCache.Remove(normalizedPath);
+            DecompilerFactory.Release(cachedDecompiler);
+        }
 
         try {
             CSharpDecompiler created;

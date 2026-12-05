@@ -117,6 +117,7 @@ public sealed record ISpyTypeReference {
     public IReadOnlyList<ISpyTypeReference> GenericArguments { get; internal init; } = [];
     public IReadOnlyList<ISpyTupleElement> TupleElements { get; internal init; } = [];
     public ISpyFunctionPointer? FunctionPointer { get; internal init; }
+    public ISpyTypeReference? RuntimeType { get; internal init; }
 }
 
 /// <summary>Defining assembly scope; version binding policy is assessed separately.</summary>

@@ -102,7 +102,17 @@ Describe 'Expand-Type input and cache contracts' {
             $stream = [IO.File]::OpenWrite($file)
             try { $stream.SetLength($maximumLength) } finally { $stream.Dispose() }
         }
-        $first = Expand-Type -Path $target -TypeName FreshTarget.Api -Metadata
+        $batch = @(& {
+            [pscustomobject]@{ Path = $target }
+            $originalStamp = (Get-Item $target).LastWriteTimeUtc
+            Copy-Item -LiteralPath $replacement -Destination $target -Force
+            [IO.File]::SetLastWriteTimeUtc($target, $originalStamp)
+            [pscustomobject]@{ Path = $target }
+        } | Expand-Type -TypeName FreshTarget.Api -Metadata -NoCache -ErrorAction Stop)
+        $batch.Count | Should -Be 2
+        $batch[0].Source | Should -Match 'return 1;'
+        $batch[1].Source | Should -Match 'return 2;'
+        $first = $batch[0]
         $first.Source | Should -Match 'return 1;'
         $originalStamp = (Get-Item $target).LastWriteTimeUtc
         Copy-Item -LiteralPath $replacement -Destination $target -Force
@@ -131,6 +141,15 @@ Describe 'Expand-Type input and cache contracts' {
         [IO.File]::SetLastWriteTimeUtc($dependency, [DateTime]::UtcNow.AddSeconds(10))
         $second = Expand-Type -Path $target -TypeName CacheCaller.Api -Metadata
         $second.Source | Should -Match 'Option.Updated'
+        Copy-Item -LiteralPath $original -Destination $dependency -Force
+        $batch = @(& {
+            [pscustomobject]@{ Path = $target }
+            Copy-Item -LiteralPath $replacement -Destination $dependency -Force
+            [pscustomobject]@{ Path = $target }
+        } | Expand-Type -TypeName CacheCaller.Api -Metadata -NoCache -ErrorAction Stop)
+        $batch.Count | Should -Be 2
+        $batch[0].Source | Should -Match 'Option.Original'
+        $batch[1].Source | Should -Match 'Option.Updated'
         $hidden = Join-Path $directory 'dependency.hidden'
         Move-Item -LiteralPath $dependency -Destination $hidden
         $unresolved = Expand-Type -Path $target -TypeName CacheCaller.Api -Metadata

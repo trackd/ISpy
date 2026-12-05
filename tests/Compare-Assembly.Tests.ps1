@@ -134,6 +134,65 @@ namespace ComparisonFixture {
 }
 
 Describe 'Compare-Assembly' {
+    It 'Preserves selected method names and tokens for fresh and cached type-change expansion' {
+        $change = Compare-Assembly $script:referencePath $script:differencePath -ErrorAction Stop | Where-Object Identity -EQ 'T:ComparisonFixture.Api'
+        $fresh = $change | Expand-Type -MethodName Calculate -Metadata -NoCache -ErrorAction Stop
+        $first = $change | Expand-Type -MethodName Calculate -Metadata -ErrorAction Stop
+        $cached = $change | Expand-Type -MethodName Calculate -Metadata -ErrorAction Stop
+        foreach ($result in @($fresh, $first, $cached)) {
+            $result.MethodNames | Should -Be @('Calculate', 'Calculate')
+            $result.MetadataTokens.Count | Should -Be 2
+            $result.Source | Should -BeExactly $fresh.Source
+        }
+    }
+
+    It 'Refreshes comparison expansion within one pipeline after DLL replacement with NoCache <noCache>' -ForEach @(
+        @{ noCache = $false }
+        @{ noCache = $true }
+    ) {
+        $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $baseline = Join-Path $root 'old/Library.dll'
+        $target = Join-Path $root 'current/Library.dll'
+        $replacement = Join-Path $root 'replacement/Library.dll'
+        New-ComparisonFixture $baseline 'public class ReloadApi { public const int Version = 1; public int Read() => 1; }'
+        New-ComparisonFixture $target 'public class ReloadApi { public const int Version = 2; public int Read() => 2; }'
+        New-ComparisonFixture $replacement 'public class ReloadApi { public const int Version = 3; public int Read() => 3; public int Added() => 4; }'
+        $typeChange = Compare-Assembly $baseline $target -ErrorAction Stop | Where-Object Identity -EQ 'T:ReloadApi'
+        $results = @(& {
+            $typeChange
+            Copy-Item -LiteralPath $replacement -Destination $target -Force
+            $typeChange
+            Compare-Assembly $baseline $target -ErrorAction Stop | Where-Object Identity -EQ 'M:ReloadApi.Added'
+        } | Expand-Type -Metadata -NoCache:$noCache -ErrorAction Stop)
+        $results.Count | Should -Be 3
+        $results[0].Source | Should -Match 'return 2;'
+        $results[1].Source | Should -Match 'return 3;'
+        $results[2].Source | Should -Match 'return 4;'
+        $results[2].MethodNames | Should -Contain Added
+    }
+
+    It 'Preserves a caller-owned decompiler across replacements within one pipeline' {
+        $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $baseline = Join-Path $root 'old/Library.dll'
+        $target = Join-Path $root 'current/Library.dll'
+        $replacement = Join-Path $root 'replacement/Library.dll'
+        New-ComparisonFixture $baseline 'public class ReloadApi { public const int Version = 1; public int Read() => 1; }'
+        New-ComparisonFixture $target 'public class ReloadApi { public const int Version = 2; public int Read() => 2; }'
+        New-ComparisonFixture $replacement 'public class ReloadApi { public const int Version = 3; public int Read() => 3; }'
+        $change = Compare-Assembly $baseline $target -ErrorAction Stop | Where-Object Identity -EQ 'T:ReloadApi'
+        $decompiler = New-Decompiler $target -ErrorAction Stop
+        $results = @(& {
+            $change
+            Copy-Item -LiteralPath $replacement -Destination $target -Force
+            $change
+        } | Expand-Type -Decompiler $decompiler -Metadata -ErrorAction Stop)
+        $results.Count | Should -Be 2
+        $results[0].Source | Should -Match 'return 2;'
+        $results[1].Source | Should -BeExactly $results[0].Source
+        ($change | Expand-Type -Metadata -NoCache -ErrorAction Stop).Source | Should -Match 'return 3;'
+        $decompiler.DecompileTypeAsString([ICSharpCode.Decompiler.TypeSystem.FullTypeName]::new('ReloadApi')) | Should -Match 'return 2;'
+    }
+
     It 'Exposes metadata-based declaration targets without diagnostic pointers' {
         $changes = @(Compare-Assembly $script:referencePath $script:differencePath -ErrorAction Stop)
         $type = $changes | Where-Object Identity -EQ 'T:ComparisonFixture.Api'

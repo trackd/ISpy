@@ -43,7 +43,7 @@ public sealed record ISpyCompatibilityChange {
 /// <summary>Metadata compatibility assessment, never a proof of behavioral compatibility.</summary>
 public sealed class ISpyCompatibilityReport {
     public int SchemaVersion { get; } = 2;
-    public string RuleSetVersion { get; } = "2.2";
+    public string RuleSetVersion { get; } = "2.3";
     public string ReferencePath { get; internal init; } = string.Empty;
     public string DifferencePath { get; internal init; } = string.Empty;
     public string Scope { get; } = "PublicAndProtectedMetadata";

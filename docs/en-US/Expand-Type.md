@@ -25,7 +25,7 @@ ISpyAssemblyChange results from Compare-Assembly are also accepted. Type and mem
 
 This cmdlet is useful for interactively inspecting implementations discovered via tab-completion, `Get-Command`, `Get-ChildItem`, or other pipeline-producing commands.
 
-Default decompiled source is memoized within a bounded process cache. Repeated interactive calls avoid rebuilding a decompiler when the target and resolved dependency MVIDs remain unchanged. First use still performs decompilation. Use NoCache for a fresh read, or supply your own Decompiler for explicit session control. Constructed runtime generic types are decompiled through their generic definitions; method collections retain their original ordering and output grouping. PowerShell note-property wrappers with Method or Value are supported alongside reflection wrappers.
+Default decompiled source is memoized within a bounded process cache. Repeated interactive calls avoid rebuilding a decompiler when the target and resolved dependency MVIDs remain unchanged. First use still performs decompilation. Owned decompilers are also revalidated between pipeline records, including target/dependency MVIDs; changed files recreate the owned reader. Caller-supplied decompilers remain under caller control. Use NoCache for a fresh read, or supply your own Decompiler for explicit session control. Constructed runtime generic types are decompiled through their generic definitions; method collections retain their original ordering and output grouping. PowerShell note-property wrappers with Method or Value are supported alongside reflection wrappers.
 
 ## EXAMPLES
 

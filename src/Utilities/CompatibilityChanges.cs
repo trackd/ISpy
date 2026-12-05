@@ -18,7 +18,8 @@ internal static class CompatibilityChanges {
             changes.Add(new ISpyCompatibilityChange {
                 Subject = (change.Before ?? change.After) is ISpyAttributeSnapshot attribute ? AttributeName(attribute)
                     : Subject(change.Before is null ? after : before, after,
-                        change is ISpyMappedValueChange mapped ? mapped.BeforePath ?? mapped.AfterPath ?? change.Path : change.Path),
+                        change is ISpyMappedValueChange mapped
+                            ? (change.Before is null ? mapped.AfterPath : mapped.BeforePath) ?? change.Path : change.Path),
                 Before = Value(change.Before), After = Value(change.After)
             });
         }

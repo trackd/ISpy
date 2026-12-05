@@ -4,15 +4,38 @@ namespace ISpy.Utilities;
 internal sealed class TrackedAssemblyResolver : IAssemblyResolver, IAssemblyReferenceClassifier, IDisposable {
     private readonly UniversalAssemblyResolver _inner;
     private readonly ConcurrentBag<MetadataFile> _files = new();
+    private readonly ConcurrentDictionary<MetadataFile, MetadataFileStamp> _stamps = new();
     private int _unresolved;
 
-    public TrackedAssemblyResolver(UniversalAssemblyResolver inner) => _inner = inner;
+    public TrackedAssemblyResolver(UniversalAssemblyResolver inner, MetadataFile mainModule) {
+        _inner = inner;
+        Capture(mainModule);
+    }
     public bool IsComplete => Volatile.Read(ref _unresolved) == 0;
-    public MetadataFile[] Files => _files.ToArray();
+    public MetadataFileStamp[] Stamps => [.. _stamps.Values];
+    public bool IsCurrent {
+        get {
+            if (!IsComplete) return false;
+            try {
+                foreach (var entry in _stamps) if (!entry.Value.IsCurrent()) return false;
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return false; }
+        }
+    }
+
+    private void Capture(MetadataFile file) {
+        if (_stamps.ContainsKey(file)) return;
+        try { _stamps.TryAdd(file, MetadataFileStamp.Capture(file)); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+            or InvalidOperationException or NotSupportedException or BadImageFormatException) {
+            Interlocked.Exchange(ref _unresolved, 1);
+        }
+    }
 
     private MetadataFile? Track(MetadataFile? file) {
         if (file is null) Interlocked.Exchange(ref _unresolved, 1);
-        else _files.Add(file);
+        else { _files.Add(file); Capture(file); }
         return file;
     }
 
@@ -28,6 +51,7 @@ internal sealed class TrackedAssemblyResolver : IAssemblyResolver, IAssemblyRefe
         => _inner.IsSharedAssembly(reference, out runtimePack);
 
     public void Dispose() {
+        _stamps.Clear();
         while (_files.TryTake(out MetadataFile? file))
             file.Dispose();
     }

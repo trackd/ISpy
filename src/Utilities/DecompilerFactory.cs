@@ -35,14 +35,14 @@ internal static class DecompilerFactory {
             string targetFrameworkId = DetectTargetFrameworkId(module);
             var resolver = new UniversalAssemblyResolver(
                 assemblyPath,
-                false,
+                settings.ThrowOnAssemblyResolveErrors,
                 targetFrameworkId,
                 runtimePack: null,
-                PEStreamOptions.Default,
+                PEStreamOptions.PrefetchEntireImage,
                 MetadataReaderOptions.Default
             );
 
-            tracked = new TrackedAssemblyResolver(resolver);
+            tracked = new TrackedAssemblyResolver(resolver, module);
             var decompiler = new CSharpDecompiler(module, tracked, settings);
             Resolvers.Add(decompiler, tracked);
             return decompiler;

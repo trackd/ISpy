@@ -157,7 +157,7 @@ internal static class AssemblyCompatibility {
     }
 
     private static void AnalyzeMember(Rules rules, ISpyMemberSnapshot old, ISpyMemberSnapshot current) {
-        if (!TypeIdentity.Equals(old.Type, current.Type) || rules.HasChanged("/Type/FunctionPointer", "/ReturnTypeIsRefReadOnly"))
+        if (!TypeIdentity.Equals(old.Type, current.Type) || rules.HasChanged("/ReturnTypeIsRefReadOnly"))
             rules.Add("ReturnOrValueTypeChanged", ISpyCompatibilitySeverity.Breaking, Api,
                 "Declared return/output or value type changed.", "/Type", "/ReturnTypeIsRefReadOnly");
         if (old.IsVirtual && !current.IsVirtual)
@@ -174,6 +174,9 @@ internal static class AssemblyCompatibility {
             if (!TypeIdentity.Equals(left.Type, right.Type))
                 rules.Add("ParameterTypeChanged", ISpyCompatibilitySeverity.Breaking, Api,
                     "The parameter's type identity or defining assembly changed.", path + "/Type");
+            rules.IfChanged("ParameterAnnotationChanged", ISpyCompatibilitySeverity.Review,
+                ISpyCompatibilityImpact.Source | ISpyCompatibilityImpact.Behavior,
+                "Parameter source annotations changed while its CLR type identity is preserved.", path + "/Type");
             if (left.IsOptional && !right.IsOptional)
                 rules.Add("ParameterBecameRequired", ISpyCompatibilitySeverity.Breaking, ISpyCompatibilityImpact.Source,
                     "A previously optional parameter must now be supplied.", path + "/IsOptional", path + "/HasDefaultValue", path + "/DefaultValue");
@@ -197,6 +200,11 @@ internal static class AssemblyCompatibility {
             else if (!accessor.IsInitOnly && replacement.IsInitOnly)
                 rules.Add("SetterBecameInitOnly", ISpyCompatibilitySeverity.Breaking, Api,
                     "A normal setter now permits initialization only.", "/Accessors");
+        }
+        foreach (ISpyMemberSnapshot accessor in current.Accessors) {
+            if (accessor.IsAbstract && !old.Accessors.Any(item => item.AccessorKind == accessor.AccessorKind))
+                rules.Add("AbstractAccessorAdded", ISpyCompatibilitySeverity.Breaking, Api,
+                    "Existing implementations or derived types must implement the new abstract accessor.", "/Accessors");
         }
         rules.IfChanged("OutputShapeMetadataChanged", ISpyCompatibilitySeverity.Review,
             ISpyCompatibilityImpact.Source | ISpyCompatibilityImpact.Serialization,

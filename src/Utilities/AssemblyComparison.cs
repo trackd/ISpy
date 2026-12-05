@@ -6,7 +6,6 @@ namespace ISpy.Utilities;
 internal static class AssemblyComparison {
     public static SortedDictionary<string, ISpySnapshot> Read(string path, bool publicOnly, bool includeSource,
         CancellationToken cancellationToken) {
-        var factory = new SnapshotFactory();
         var entries = new SortedDictionary<string, ISpySnapshot>(StringComparer.Ordinal);
         var settings = new DecompilerSettings {
             ThrowOnAssemblyResolveErrors = true,
@@ -15,6 +14,7 @@ internal static class AssemblyComparison {
             UsingDeclarations = false
         };
         CSharpDecompiler decompiler = DecompilerFactory.Create(path, settings);
+        var factory = new SnapshotFactory(decompiler.TypeSystem);
         using IDisposable lifetime = DecompilerFactory.Lifetime(decompiler);
         decompiler.CancellationToken = cancellationToken;
 
@@ -39,6 +39,16 @@ internal static class AssemblyComparison {
                 .ToArray();
             foreach (EntityDeclaration declaration in roots)
                 AddDeclaration(entries, declaration, publicOnly, factory);
+        }
+
+        // Decompiled C# also hides entire generated implementation types in IncludeAll mode.
+        if (includeSource) {
+            foreach (ITypeDefinition type in decompiler.TypeSystem.MainModule.TypeDefinitions) {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (type.Name != "<Module>" && (!publicOnly || IsVisible(type))
+                    && !entries.ContainsKey(IdStringProvider.GetIdString(type)))
+                    AddMetadataType(entries, type, publicOnly, factory);
+            }
         }
 
         // Assembly attributes and references are not represented by type declarations.
@@ -76,9 +86,11 @@ internal static class AssemblyComparison {
         foreach (IMember member in type.Members) {
             if (member.MetadataToken.IsNil || member is IMethod { IsAccessor: true } || (publicOnly && !IsVisible(member)))
                 continue;
-            ISpyMemberSnapshot snapshot = factory.Member(member, publicOnly: publicOnly);
+            string identity = IdStringProvider.GetIdString(member);
+            ISpyMemberSnapshot snapshot = entries.TryGetValue(identity, out ISpySnapshot? existing)
+                ? (ISpyMemberSnapshot)existing : factory.Member(member, publicOnly: publicOnly);
             members.Add(snapshot.Identity, snapshot);
-            entries.Add(snapshot.Identity, snapshot);
+            entries[snapshot.Identity] = snapshot;
         }
         ISpyTypeSnapshot typeSnapshot = factory.TypeSnapshot(type, null,
             new ReadOnlyDictionary<string, ISpyMemberSnapshot>(members), publicOnly);
@@ -122,8 +134,11 @@ internal static class AssemblyComparison {
                 if (member.MetadataToken.IsNil || member is IMethod { IsAccessor: true } || (publicOnly && !IsVisible(member)))
                     continue;
                 string memberIdentity = IdStringProvider.GetIdString(member);
-                members.Add(memberIdentity, entries.TryGetValue(memberIdentity, out ISpySnapshot? existing)
-                    && existing is ISpyMemberSnapshot snapshot ? snapshot : factory.Member(member, publicOnly: publicOnly));
+                if (!entries.TryGetValue(memberIdentity, out ISpySnapshot? existing)) {
+                    existing = factory.Member(member, publicOnly: publicOnly);
+                    entries.Add(memberIdentity, existing);
+                }
+                members.Add(memberIdentity, (ISpyMemberSnapshot)existing);
             }
             entries.Add(identity, factory.TypeSnapshot(definition, declaration,
                 new ReadOnlyDictionary<string, ISpyMemberSnapshot>(members), publicOnly));

@@ -4,6 +4,8 @@ using ICSharpCode.Decompiler.TypeSystem.Implementation;
 namespace ISpy.Utilities;
 
 internal sealed class SnapshotFactory {
+    private readonly ICompilation _compilation;
+    public SnapshotFactory(ICompilation compilation) => _compilation = compilation;
     private readonly Dictionary<IType, ISpyTypeReference> _types = new(TypeReferenceComparer.Instance);
     private readonly Dictionary<IModule, ISpyAssemblyScope> _assemblies = new();
 
@@ -39,7 +41,14 @@ internal sealed class SnapshotFactory {
             ReturnIsRefReadOnly = pointer.ReturnIsRefReadOnly,
             ParameterTypes = ReadOnly(pointer.ParameterTypes.Select(TypeReference).ToArray()),
             ParameterReferenceKinds = ReadOnly(pointer.ParameterReferenceKinds.ToArray())
-        } : null
+        } : null,
+        RuntimeType = type switch {
+            TupleType runtimeTuple => TypeReference(runtimeTuple.UnderlyingType),
+            { Kind: TypeKind.Dynamic } => TypeReference(_compilation.FindType(KnownTypeCode.Object)),
+            { Kind: TypeKind.NInt } => TypeReference(_compilation.FindType(KnownTypeCode.IntPtr)),
+            { Kind: TypeKind.NUInt } => TypeReference(_compilation.FindType(KnownTypeCode.UIntPtr)),
+            _ => null
+        }
     };
 
     public ISpyTypeSnapshot TypeSnapshot(ITypeDefinition type, string? source,
