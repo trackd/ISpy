@@ -33,7 +33,7 @@ The assemblies must have the same assembly name unless you specify -AllowNameMis
 
 ```powershell
 $changes = Compare-Assembly ./old/Library.dll ./new/Library.dll
-$changes | ForEach-Object Differences | Format-Table ChangeKind, EntityKind, Change, Before, After, FullName
+$changes.Differences
 ```
 
 Shows changed declarations and their old and new values.

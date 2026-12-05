@@ -34,7 +34,7 @@ The assemblies must have the same assembly name unless -AllowNameMismatch is spe
 ```powershell
 $report = Test-AssemblyCompatibility ./old/Library.dll ./new/Library.dll -ErrorAction Stop
 $report.Findings
-$report.Findings.Changes | Format-Table Subject, Before, After
+$report.Findings.Changes
 ```
 
 Shows detected issues and the values that changed.
