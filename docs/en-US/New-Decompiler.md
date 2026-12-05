@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/New-Decompiler.md
 schema: 2.0.0
 ---
 
@@ -9,52 +9,51 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Creates a configured CSharpDecompiler instance for advanced decompilation scenarios.
+Creates a reusable decompiler for an assembly.
 
 ## SYNTAX
 
 ```powershell
-New-Decompiler [-Path] <String> [-LanguageVersion <LanguageVersion>] [-RemoveDeadStores] 
- [-RemoveDeadCode] [-PDBFilePath <String>] [<CommonParameters>]
+New-Decompiler [-Path] <string> [-LanguageVersion <LanguageVersion>] [-RemoveDeadStores] [-RemoveDeadCode] [-PDBFilePath <string>] [-DecompilerSettings <DecompilerSettings>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
-Target assemblies are prefetched into memory. Decompiler settings are cloned before applying this loading policy; caller-owned settings are preserved.
-
-The `New-Decompiler` cmdlet creates and configures a `CSharpDecompiler` instance that can be used for advanced decompilation scenarios. This cmdlet is useful when you need fine-grained control over the decompilation process or want to reuse a decompiler instance across multiple operations.
+Create a decompiler when you want to reuse one assembly with several decompilation commands. Pass the result through their -Decompiler parameter. Use -DecompilerSettings to supply settings from New-DecompilerSetting, or choose a C# language version and cleanup options directly.
 
 ## EXAMPLES
 
-### Example 1: Create a decompiler for an assembly
+### Example 1: Reuse a decompiler
 
 ```powershell
-PS C:\> New-Decompiler -Path './output/lib/ICSharpCode.Decompiler.dll'
+$decompiler = New-Decompiler -Path ./Library.dll
+Get-DecompiledSource -Path ./Library.dll -TypeName MyLibrary.Service -Decompiler $decompiler
 ```
 
-This command creates a CSharpDecompiler instance for the specified assembly.  
+Creates a decompiler and uses it to inspect a type.
 
-### Example 2: Specify a language version
+### Example 2: Choose the output syntax
 
 ```powershell
-PS C:\> New-Decompiler -Path './output/lib/ICSharpCode.Decompiler.dll' -LanguageVersion CSharp10
+$decompiler = New-Decompiler -Path ./Library.dll -LanguageVersion CSharp10_0
 ```
 
-This command creates a decompiler using C# 10 syntax.  
+Creates a decompiler configured for C# 10 syntax.
 
-### Example 3: Remove dead code and stores
+### Example 3: Use custom settings
 
 ```powershell
-PS C:\> New-Decompiler -Path './output/lib/ICSharpCode.Decompiler.dll' -RemoveDeadCode -RemoveDeadStores
+$settings = New-DecompilerSetting -AlwaysUseBraces
+$decompiler = New-Decompiler -Path ./Library.dll -DecompilerSettings $settings
 ```
 
-This command configures the decompiler to remove dead code and stores.  
+Creates a decompiler with the selected source preferences.
 
 ## PARAMETERS
 
 ### -DecompilerSettings
 
-Use an existing ICSharpCode.Decompiler.DecompilerSettings object, such as one returned by New-DecompilerSetting. When provided, its settings take precedence over LanguageVersion, RemoveDeadCode and RemoveDeadStores.
+Settings from New-DecompilerSetting. Takes precedence over LanguageVersion, RemoveDeadCode, and RemoveDeadStores.
 
 ```yaml
 Type: DecompilerSettings
@@ -63,72 +62,77 @@ Position: Named
 Accept pipeline input: False
 ```
 
-### -Path
-
-Specifies the path to the .NET assembly file to decompile.
-
-```yaml
-Type: String
-Required: True
-Position: 0
-Accept pipeline input: True (ByPropertyName, ByValue)
-```
-
 ### -LanguageVersion
 
-Specifies the C# language version for the decompiler.
+The C# language version to use in decompiled output. Ignored when -DecompilerSettings is supplied.
 
 ```yaml
 Type: LanguageVersion
 Required: False
 Position: Named
+Accept pipeline input: False
+Accepted values: CSharp1, CSharp2, CSharp3, CSharp4, CSharp5, CSharp6, CSharp7, CSharp7_1, CSharp7_2, CSharp7_3, CSharp8_0, CSharp9_0, CSharp10_0, CSharp11_0, CSharp12_0, CSharp13_0, CSharp14_0, CSharp15_0, Preview, Latest
 ```
 
-### -RemoveDeadStores
+### -Path
 
-Removes dead stores from the decompiled output.
-
-```yaml
-Type: SwitchParameter
-Required: False
-Position: Named
-```
-
-### -RemoveDeadCode
-
-Removes dead code from the decompiled output.
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ```yaml
-Type: SwitchParameter
-Required: False
-Position: Named
+Type: String
+Aliases: PSPath, AssemblyPath, FilePath
+Required: True
+Position: 0
+Accept pipeline input: True (ByValue, ByPropertyName)
 ```
 
 ### -PDBFilePath
 
-Specifies the path to a PDB file for debug information.
+A path to an existing PDB file. Debug-symbol loading through this parameter is not currently supported.
 
 ```yaml
 Type: String
 Required: False
 Position: Named
+Accept pipeline input: False
+```
+
+### -RemoveDeadCode
+
+Omit unreachable code. Ignored when -DecompilerSettings is supplied.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -RemoveDeadStores
+
+Omit assignments whose values are never used. Ignored when -DecompilerSettings is supplied.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+Accept pipeline input: False
 ```
 
 ## INPUTS
 
-System.String — accepts assembly file paths from the pipeline.
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ## OUTPUTS
 
-### ICSharpCode.Decompiler.CSharp.CSharpDecompiler
-
-Returns a configured `CSharpDecompiler` instance.
+ICSharpCode.Decompiler.CSharp.CSharpDecompiler. Pass this object to the -Decompiler parameter of a decompilation command.
 
 ## NOTES
 
-- Use with Export-DecompileSource or Get-DecompiledSource for advanced scenarios.
+Create a new instance after replacing the assembly or its dependencies. A supplied decompiler continues to use the version it opened.
 
 ## RELATED LINKS
 
+[New-DecompilerSetting](New-DecompilerSetting.md)
 [Get-DecompiledSource](Get-DecompiledSource.md)
-[New-DecompilerVersion](New-DecompilerVersion.md)
+[Expand-Type](Expand-Type.md)

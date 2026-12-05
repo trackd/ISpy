@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/Get-AssemblyInfo.md
 schema: 2.0.0
 ---
 
@@ -9,68 +9,61 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Retrieves comprehensive metadata and information about a .NET assembly.
+Shows the name, version, framework, and other details of an assembly.
 
 ## SYNTAX
 
 ```powershell
-Get-AssemblyInfo [[-Path] <String>] [[-TypeName] <String>] [<CommonParameters>]
+Get-AssemblyInfo [[-Path] <string>] [[-TypeName] <string>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
-The `Get-AssemblyInfo` cmdlet analyzes a .NET assembly file and returns detailed metadata including assembly name, version, culture, public key token, target framework, type count, module count, entry point information, processor architecture, and other assembly characteristics.
+Read assembly information without decompiling its source. Results include Name, Version, TargetFramework, ProcessorArchitecture, Types (the type count), HasEntryPoint, and FilePath. Use -Path or pipe an assembly object. Use -TypeName to locate the assembly of a loaded type.
 
 ## EXAMPLES
 
-### Example 1: Retrieve metadata for a local assembly
+### Example 1: Inspect an assembly
 
 ```powershell
-PS C:\> Get-AssemblyInfo -Path "$PSHOME/System.Linq.dll"
+Get-AssemblyInfo -Path (Join-Path $PSHOME 'System.Linq.dll')
 ```
 
-This command returns rich metadata about `System.Linq.dll`, including `FullName`, `Version`, and `TargetFramework`.
+Shows assembly details for System.Linq.
 
-### Example 2: Pipeline usage with Get-ChildItem
+### Example 2: Inspect several libraries
 
 ```powershell
-PS C:\> Get-ChildItem -Path .\lib -Filter '*.dll' | Get-AssemblyInfo
+Get-ChildItem ./lib -Filter *.dll | Get-AssemblyInfo | Select-Object Name, Version, TargetFramework, Types
 ```
 
-This command enumerates all DLLs in `./lib` and returns assembly metadata for each file via the pipeline.
+Lists the version, framework, and type count of each library.
 
-### Example 3: Show only selected fields
+### Example 3: Inspect a loaded type's assembly
 
 ```powershell
-PS C:\> Get-AssemblyInfo -Path "./lib/MyLibrary.dll" | Select-Object FullName, TargetFramework, TypeCount
+[System.Management.Automation.PSObject] | Get-AssemblyInfo
 ```
 
-This command selects and displays only the `FullName`, `TargetFramework`, and `TypeCount` properties for concise output.
-
-### Example 4: Resolve assembly from a loaded type
-
-```powershell
-PS C:\> Get-AssemblyInfo -TypeName "System.Web.HttpUtility"
-```
-
-This command resolves the loaded type to its defining assembly and returns assembly metadata without specifying `-Path`.
+Finds the assembly containing PSObject and shows its details.
 
 ## PARAMETERS
 
 ### -Path
 
-Specifies the path to the .NET assembly file to analyze.
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ```yaml
 Type: String
+Aliases: AssemblyPath, PSPath, FilePath
 Required: False
 Position: 0
-Accept pipeline input: True (ByPropertyName, ByValue)
+Accept pipeline input: True (ByValue, ByPropertyName)
 ```
 
 ### -TypeName
 
-Resolves the assembly from a currently loaded type name when `-Path` is omitted.
+The name of a loaded type whose assembly should be inspected. Used when -Path is omitted.
 
 ```yaml
 Type: String
@@ -81,17 +74,11 @@ Accept pipeline input: False
 
 ## INPUTS
 
-System.String — accepts assembly file paths from the pipeline.
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ## OUTPUTS
 
-### ISpy.Models.ISpyAssemblyInfo
-
-Returns an `ISpyAssemblyInfo` object containing assembly metadata.
-
-## NOTES
-
-- The cmdlet returns rich metadata including name, version, culture, public key token, target framework, and more.
+ISpy.Models.ISpyAssemblyInfo. One object per assembly.
 
 ## RELATED LINKS
 

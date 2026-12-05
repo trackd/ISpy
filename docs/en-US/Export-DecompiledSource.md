@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/Export-DecompiledSource.md
 schema: 2.0.0
 ---
 
@@ -9,147 +9,52 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Exports decompiled C# source code from .NET assemblies to organized file structures with advanced bulk processing capabilities.
+Writes decompiled C# types to source files.
 
 ## SYNTAX
 
 ```powershell
-Export-DecompiledSource [-Path] <String> [-OutputDirectory] <String> [-TypeNames <String[]>]
- [-Namespace <String>] [-CreateNamespaceDirectories] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [-Force]
- [<CommonParameters>]
+Export-DecompiledSource [-Path] <string> [-OutputPath] <string> [-TypeNames <string[]>] [-Namespace <string>] [-CreateNamespaceDirectories] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [-Force] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
-The `Export-DecompiledSource` cmdlet provides powerful bulk decompilation capabilities for .NET assemblies. It efficiently processes large assemblies by decompiling types individually and organizing the resulting C# source code into well-structured directory hierarchies.
+Export one C# file per type into a directory. Select types by full name with -TypeNames, or select a namespace with -Namespace. Use -CreateNamespaceDirectories to organize files into namespace directories. Existing files are skipped unless -Force is specified. Use -WhatIf to preview writes.
 
 ## EXAMPLES
 
-### Example 1: Export a library to a folder
+### Example 1: Export a library
 
 ```powershell
-PS C:\> Export-DecompiledSource -Path "$PSHOME/Humanizer.dll" -OutputPath ".\Decompiled"
+Export-DecompiledSource -Path ./Library.dll -OutputPath ./source
 ```
 
-This command decompiles `Humanizer.dll` and writes per-type source files into the `.\Decompiled` directory.
+Writes source files for the library's types.
 
-### Example 2: Export a specific set of types
+### Example 2: Export selected types
 
 ```powershell
-PS C:\> Export-DecompiledSource -Path "$PSHOME/Humanizer.dll" -OutputPath ".\Decompiled" -TypeNames @(
-    'Humanizer.NumberToWordsExtension',
-    'Humanizer.InflectorExtensions'
-  )
+Export-DecompiledSource -Path ./Library.dll -OutputPath ./source -TypeNames MyLibrary.Customer, MyLibrary.Order
 ```
 
-This command decompiles only the listed fully-qualified types and writes them to the output folder.
+Exports only the two named types.
 
-### Example 3: Create namespace directories and overwrite existing files
+### Example 3: Preview an export
 
 ```powershell
-PS C:\> Export-DecompiledSource -Path "$PSHOME/Humanizer.dll" -OutputPath ".\Decompiled" -CreateNamespaceDirectories -Force
+Export-DecompiledSource -Path ./Library.dll -OutputPath ./source -CreateNamespaceDirectories -Force -WhatIf
 ```
 
-This command creates directories matching each type's namespace and overwrites any existing files in the target directory.
-
-### Example 4: Export with a custom decompiler instance
-
-```powershell
-PS C:\> $decompiler = New-Decompiler -Path "$PSHOME/Humanizer.dll"
-PS C:\> Export-DecompiledSource -Path "$PSHOME/Humanizer.dll" -OutputPath ".\Decompiled" -TypeNames @('Humanizer.NumberToWordsExtension') -Decompiler $decompiler
-```
-
-This command reuses a pre-created decompiler to export selected types.
+Shows the files that would be written without creating directories or changing files.
 
 ## PARAMETERS
 
-### -Namespace
-
-Export only types in this namespace when TypeNames is omitted. Matching ignores case.
-
-```yaml
-Type: String
-Required: False
-Position: Named
-Accept pipeline input: False
-```
-
 ### -CreateNamespaceDirectories
 
-Create subdirectories for namespace segments beneath OutputPath. Directory creation and file writes honor WhatIf and Confirm.
+Place source files in subdirectories matching their namespaces.
 
 ```yaml
 Type: SwitchParameter
-Required: False
-Position: Named
-Accept pipeline input: False
-```
-
-### -Force
-
-Overwrite existing source files. This switch does not bypass WhatIf or Confirm.
-
-```yaml
-Type: SwitchParameter
-Required: False
-Position: Named
-Accept pipeline input: False
-```
-
-### -Path
-
-Specifies the path to the .NET assembly file to decompile and export. This can be a DLL, EXE, or any valid .NET assembly format.
-
-```yaml
-Type: String
-Parameter Sets: (All)
-Aliases: PSPath, Path
-
-Required: True
-Position: 0
-Default value: None
-Accept pipeline input: True (ByPropertyName, ByValue)
-Accept wildcard characters: False
-```
-
-### -OutputPath
-
-Specifies the root directory where decompiled source files will be exported. The directory will be created if it doesn't exist.
-
-```yaml
-Type: String
-Parameter Sets: (All)
-Aliases:
-
-Required: True
-Position: 1
-Default value: None
-Accept pipeline input: False
-Accept wildcard characters: False
-```
-
-### -TypeNames
-
-Specifies an array of specific type names to export. If not provided, all types in the assembly will be exported. Use full type names including namespace.
-
-```yaml
-Type: String[]
-Parameter Sets: (All)
-Aliases:
-
-Required: False
-Position: Named
-Default value: All types in assembly
-Accept pipeline input: False
-Accept wildcard characters: False
-```
-
-### -Settings
-
-Custom `DecompilerSettings` used when creating a decompiler.
-
-```yaml
-Type: DecompilerSettings
 Required: False
 Position: Named
 Accept pipeline input: False
@@ -157,7 +62,7 @@ Accept pipeline input: False
 
 ### -Decompiler
 
-Custom `CSharpDecompiler` instance to use directly.
+A decompiler from New-Decompiler to reuse for this assembly.
 
 ```yaml
 Type: CSharpDecompiler
@@ -166,24 +71,82 @@ Position: Named
 Accept pipeline input: False
 ```
 
+### -Force
+
+Overwrite existing source files. Confirm and WhatIf still apply.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -Namespace
+
+Export types in this namespace when -TypeNames is omitted. Matching ignores case.
+
+```yaml
+Type: String
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -OutputPath
+
+The destination directory. It is created when source files are written.
+
+```yaml
+Type: String
+Required: True
+Position: 1
+Accept pipeline input: False
+```
+
+### -Path
+
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
+
+```yaml
+Type: String
+Aliases: AssemblyPath, PSPath, FilePath
+Required: True
+Position: 0
+Accept pipeline input: True (ByValue, ByPropertyName)
+```
+
+### -Settings
+
+Settings from New-DecompilerSetting to control C# syntax and formatting.
+
+```yaml
+Type: DecompilerSettings
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -TypeNames
+
+Full names of the types to export. When supplied, this selection takes precedence over -Namespace.
+
+```yaml
+Type: String[]
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
 ## INPUTS
 
-### System.String
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ## OUTPUTS
 
-### ISpy.Models.ISpyExportResult
-
-Returns an `ISpyExportResult` object containing information about exported files.
-
-## NOTES
-
-- Use `-TypeNames` to export only specific types.
-- Use `-CreateNamespaceDirectories` to mirror namespaces in the output folder structure.
-- Use `-Force` to overwrite existing files.
+ISpy.Models.ISpyExportResult. One result for each successfully written file, including TypeName and FilePath.
 
 ## RELATED LINKS
 
 [Get-DecompiledSource](Get-DecompiledSource.md)
-[Get-AssemblyInfo](Get-AssemblyInfo.md)
 [Get-Type](Get-Type.md)

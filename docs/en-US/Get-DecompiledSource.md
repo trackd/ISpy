@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/Get-DecompiledSource.md
 schema: 2.0.0
 ---
 
@@ -9,104 +9,49 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Decompiles .NET assemblies or specific types to readable C# source code using the decompiler engine.
+Returns decompiled C# source and type information.
 
 ## SYNTAX
 
 ```powershell
-Get-DecompiledSource [-Path] <String> [[-TypeName] <String>] [-OutputPath <String>]
- [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
-
-Get-DecompiledSource [-TypeName] <String> [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
+Get-DecompiledSource [[-Path] <string>] [[-TypeName] <string>] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
-The `Get-DecompiledSource` cmdlet converts compiled .NET assemblies (DLLs, EXEs) into readable C# source code. You can decompile entire assemblies, focus on specific types, or extract individual methods. The output can be displayed in the console or saved directly to files for further analysis or documentation purposes.
+Decompile a library into source objects, one per type. Use -TypeName to select a single type; without -Path, the type is found among loaded assemblies. Each result contains Source, TypeName, AssemblyPath, and Success. Use Expand-Type for interactive method inspection, or Export-DecompiledSource to write separate source files.
 
 ## EXAMPLES
 
-### Example 1: Decompile an assembly to the console
+### Example 1: Read source from a library
 
 ```powershell
-PS C:\> Get-DecompiledSource -Path "MyLibrary.dll"
+Get-DecompiledSource -Path ./Library.dll | Select-Object TypeName, Success
 ```
 
-This command decompiles `MyLibrary.dll` and writes human-readable C# source for the discovered types to the console.  
+Decompiles the library and lists the types processed.
 
-### Example 2: Decompile a single type and write to a file
+### Example 2: Save a type's source
 
 ```powershell
-PS C:\> Get-DecompiledSource -Path "MyLibrary.dll" -TypeName 'MyCompany.Core.Service' -OutputPath '.\Service.cs'
+Get-DecompiledSource -Path ./Library.dll -TypeName MyLibrary.Service | Select-Object -ExpandProperty Source | Set-Content ./Service.cs
 ```
 
-This command extracts the decompiled source for the `MyCompany.Core.Service` type and saves it to `Service.cs`.  
+Writes the selected type's C# source to a file.
 
-### Example 3: Decompile all types into a folder
+### Example 3: Read a loaded type's source
 
 ```powershell
-PS C:\> Get-DecompiledSource -Path "$PSHOME/Humanizer.dll"
+Get-DecompiledSource -TypeName System.Management.Automation.PSObject
 ```
 
-This command decompiles every type in `Humanizer.dll`
-
-### Example 4: Reuse a custom decompiler
-
-```powershell
-PS C:\> $decompiler = New-Decompiler -Path "MyLibrary.dll"
-PS C:\> Get-DecompiledSource -Path "MyLibrary.dll" -TypeName 'MyCompany.Core.Service' -Decompiler $decompiler
-```
-
-This command uses a pre-created decompiler instance.
-
-### Example 5: Decompile a loaded type without specifying a path
-
-```powershell
-PS C:\> Get-DecompiledSource -TypeName System.Management.Automation.LanguagePrimitives
-```
-
-This command resolves the type from loaded assemblies, discovers its assembly path automatically, and decompiles that type.
+Finds PSObject in the current PowerShell session and returns its source result.
 
 ## PARAMETERS
 
-### -Path
-
-Specifies the path to the .NET assembly file to decompile.
-
-```yaml
-Type: String
-Required: True
-Position: 0
-Accept pipeline input: True (ByPropertyName, ByValue)
-```
-
-### -TypeName
-
-Full name of a specific type to decompile.
-
-```yaml
-Type: String
-Required: False
-Position: 1
-Accept pipeline input: False
-```
-
-When `-Path` is omitted, `-TypeName` is resolved against loaded AppDomain assemblies to infer the assembly path.
-
-### -Settings
-
-Custom decompiler settings used when creating a decompiler.
-
-```yaml
-Type: DecompilerSettings
-Required: False
-Position: Named
-Accept pipeline input: False
-```
-
 ### -Decompiler
 
-Custom `CSharpDecompiler` instance to use directly.
+A decompiler from New-Decompiler to reuse for this assembly.
 
 ```yaml
 Type: CSharpDecompiler
@@ -115,22 +60,49 @@ Position: Named
 Accept pipeline input: False
 ```
 
+### -Path
+
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
+
+```yaml
+Type: String
+Aliases: AssemblyPath, PSPath, FilePath
+Required: False
+Position: 0
+Accept pipeline input: True (ByValue, ByPropertyName)
+```
+
+### -Settings
+
+Settings from New-DecompilerSetting to control C# syntax and formatting.
+
+```yaml
+Type: DecompilerSettings
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -TypeName
+
+The full name of a type to decompile. Omit to decompile all types in the assembly. Without -Path, searches loaded types.
+
+```yaml
+Type: String
+Required: False
+Position: 1
+Accept pipeline input: False
+```
+
 ## INPUTS
 
-System.String — accepts assembly file paths from the pipeline.
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ## OUTPUTS
 
-### ISpy.Models.ISpyDecompilationResult
-
-Returns an `ISpyDecompilationResult` containing `AssemblyPath`, `TypeName`, `Source`, `Success`, and optional `FilePath`.
-
-## NOTES
-
-- Use `-TypeName` to decompile a specific type, or omit to decompile the whole assembly.
-- Output can be piped to file or formatting cmdlets for further processing.
+ISpy.Models.ISpyDecompilationResult. Contains Source, Success, TypeName, AssemblyPath, MethodNames, and MetadataTokens.
 
 ## RELATED LINKS
 
-[Export-DecompiledSource](Export-DecompiledSource.md)
 [Expand-Type](Expand-Type.md)
+[Export-DecompiledSource](Export-DecompiledSource.md)

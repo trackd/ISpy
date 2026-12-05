@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/Get-Type.md
 schema: 2.0.0
 ---
 
@@ -9,111 +9,87 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Retrieves detailed type metadata from a .NET assembly with flexible filtering and classification.
+Finds types in an assembly or among loaded types.
 
 ## SYNTAX
 
 ```powershell
-Get-Type [-Path] <String> [-Namespace <String>] [-NamePattern <String>] [-PublicOnly] [-Typekind <TypeKind[]>] [-IncludeCompilerGenerated] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
+Get-Type [-Path] <string> [-Namespace <string>] [-NamePattern <string>] [-PublicOnly] [-Typekind <TypeKind[]>] [-IncludeCompilerGenerated] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
 
-Get-Type [[-InputObject] <Object>] [-Namespace <String>] [-NamePattern <String>] [-PublicOnly] [-Typekind <TypeKind[]>] [-IncludeCompilerGenerated] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
+Get-Type [[-InputObject] <Object>] [-Namespace <string>] [-NamePattern <string>] [-PublicOnly] [-Typekind <TypeKind[]>] [-IncludeCompilerGenerated] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
 
-Get-Type [-TypeName] <String> [-Namespace <String>] [-NamePattern <String>] [-PublicOnly] [-Typekind <TypeKind[]>] [-IncludeCompilerGenerated] [<CommonParameters>]
+Get-Type [-TypeName] <string> [-Namespace <string>] [-NamePattern <string>] [-PublicOnly] [-Typekind <TypeKind[]>] [-IncludeCompilerGenerated] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
-`Get-Type` analyzes every type defined in the specified assembly and streams back `ISpyTypeInfo`
-objects. The cmdlet supports namespace, name-pattern, visibility, and type-kind filters while keeping
-compiler-generated definitions out of the default view.
+List types in a library and filter them by namespace, name, visibility, or kind. Results contain the type name, namespace, kind, base type, and visibility flags, and can be piped to Expand-Type.
 
-When `-TypeName` is provided, `Get-Type` resolves matching types from currently loaded AppDomain assemblies,
-which enables pathless discovery workflows. You can also pipe a runtime `System.Type` directly to `Get-Type`.
+Use -Path to search a file, or -TypeName to search loaded types by full or simple name. Piping a runtime type describes that type directly. Other supported assembly inputs list types in the containing assembly.
+
+Non-public types are included unless -PublicOnly is specified. Generated implementation types are hidden unless -IncludeCompilerGenerated is specified.
 
 ## EXAMPLES
 
-### Example 1: List public types in a namespace
+### Example 1: List public types
 
 ```powershell
-PS C:\> Get-Type -Path "MyLibrary.dll" -Namespace "MyCompany.Core" -PublicOnly
+Get-Type -Path ./Library.dll -PublicOnly
 ```
 
-This command returns `ISpyTypeInfo` objects for public types in the `MyCompany.Core` namespace.
+Lists the public types in the library.
 
-### Example 2: Find types matching a wildcard
+### Example 2: Find types by name
 
 ```powershell
-PS C:\> Get-Type -Path "MyLibrary.dll" -NamePattern '*Manager'
+Get-Type -Path ./Library.dll -NamePattern '*Service' -Namespace MyLibrary
 ```
 
-This command finds types whose names end with `Manager` (includes non-public types unless `-PublicOnly` is specified).
+Finds types whose names end in Service in the selected namespace.
 
-### Example 3: Stream and filter enums
+### Example 3: Inspect a loaded type
 
 ```powershell
-PS C:\> Get-Type -Path "MyLibrary.dll" -PublicOnly -TypeKind Enum | Select-Object FullName, Kind
+[System.Management.Automation.PSObject] | Get-Type
 ```
 
-This command streams public enum types and selects `FullName` and `Kind` for concise output.
+Returns type information for PSObject.
 
-### Example 4: Reuse a custom decompiler
+### Example 4: Expand a type found in a file
 
 ```powershell
-PS C:\> $decompiler = New-Decompiler -Path "MyLibrary.dll"
-PS C:\> Get-Type -Path "MyLibrary.dll" -Decompiler $decompiler -PublicOnly
+Get-Type -Path ./Library.dll -NamePattern Customer | Expand-Type
 ```
 
-This command reuses a pre-created decompiler instance.
-
-### Example 5: Resolve a loaded type by name without a file path
-
-```powershell
-PS C:\> Get-Type -TypeName System.Management.Automation.LanguagePrimitives
-```
-
-This command resolves the type from assemblies currently loaded in the PowerShell process.
-
-### Example 6: Pipe a runtime type into Get-Type
-
-```powershell
-PS C:\> [System.Management.Automation.LanguagePrimitives] | Get-Type
-```
-
-This command converts the runtime type into `ISpyTypeInfo` output.
+Finds matching types and displays their source.
 
 ## PARAMETERS
 
-### -Path
+### -Decompiler
 
-Path to the assembly file to analyze.
+A decompiler from New-Decompiler to reuse for this assembly.
 
 ```yaml
-Type: String
-Parameter Sets: (All)
-Aliases: PSPath, Path
-
-Required: True
-Position: 0
-Default value: None
-Accept pipeline input: True (ByPropertyName, ByValue)
-Accept wildcard characters: False
+Type: CSharpDecompiler
+Required: False
+Position: Named
+Accept pipeline input: False
 ```
 
-### -TypeName
+### -IncludeCompilerGenerated
 
-Resolve type metadata from already-loaded assemblies by full type name or simple type name.
+Include generated implementation types, such as closures and state machines.
 
 ```yaml
-Type: String
-Parameter Sets: ByTypeName
-Required: True
-Position: 0
+Type: SwitchParameter
+Required: False
+Position: Named
 Accept pipeline input: False
 ```
 
 ### -InputObject
 
-Pipeline input object. Supports assembly path strings and runtime `System.Type` values.
+A runtime type, assembly path, or supported assembly object. A runtime type describes just that type; assembly inputs list the types defined in the assembly.
 
 ```yaml
 Type: Object
@@ -123,103 +99,95 @@ Position: 0
 Accept pipeline input: True (ByValue)
 ```
 
-### -Namespace
+### -NamePattern
 
-Limit the results to a specific namespace.
+Filter type names using PowerShell wildcards, such as *Service or Customer?.
 
 ```yaml
 Type: String
-Position: Named
 Required: False
+Position: Named
 Accept pipeline input: False
 ```
 
-### -NamePattern
+### -Namespace
 
-Filter types by a wildcard-friendly name pattern.
+Limit results to this namespace. Matching ignores case.
 
 ```yaml
 Type: String
-Position: Named
 Required: False
+Position: Named
 Accept pipeline input: False
+```
+
+### -Path
+
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
+
+```yaml
+Type: String
+Aliases: AssemblyPath, FullName, FilePath
+Parameter Sets: ByPath
+Required: True
+Position: 0
+Accept pipeline input: True (ByPropertyName)
 ```
 
 ### -PublicOnly
 
-Only return public types.
+Return public types only.
 
 ```yaml
 Type: SwitchParameter
-Position: Named
 Required: False
-Accept pipeline input: False
-```
-
-### -Typekind
-
-Filter by one or more type kinds.
-Other, Class, Interface, Struct, Delegate, Enum, Void, Unknown, Null, None, Dynamic, UnboundTypeArgument, TypeParameter, Array, Pointer, ByReference, Intersection, ArgList, Tuple, ModOpt, ModReq, NInt, NUInt, FunctionPointer
-
-```yaml
-Type: TypeKind[]
 Position: Named
-Required: False
-Accept pipeline input: False
-```
-
-### -IncludeCompilerGenerated
-
-Include compiler-generated types
-
-```yaml
-Type: SwitchParameter
-Position: Named
-Required: False
 Accept pipeline input: False
 ```
 
 ### -Settings
 
-Custom decompiler settings used when constructing a decompiler.
+Settings from New-DecompilerSetting to control C# syntax and formatting.
 
 ```yaml
 Type: DecompilerSettings
-Position: Named
 Required: False
+Position: Named
 Accept pipeline input: False
 ```
 
-### -Decompiler
+### -Typekind
 
-Custom `CSharpDecompiler` instance to use directly.
+Return only the selected kinds, such as Class, Interface, Struct, Enum, or Delegate. Accepts multiple values.
 
 ```yaml
-Type: CSharpDecompiler
-Position: Named
+Type: TypeKind[]
 Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -TypeName
+
+A full or simple type name to find among assemblies already loaded in PowerShell.
+
+```yaml
+Type: String
+Parameter Sets: ByTypeName
+Required: True
+Position: 0
 Accept pipeline input: False
 ```
 
 ## INPUTS
 
-### System.String
-
-### System.Type
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file. A piped runtime type is described directly.
 
 ## OUTPUTS
 
-### ISpy.Models.ISpyTypeInfo
-
-Each returned object contains the type's name, namespace, accessibility flags, `Kind`, and optionally member counts. `IsCompilerGenerated` flags synthetic definitions and helps downstream plumbing avoid noise.
-
-## NOTES
-
-- Use with Get-AssemblyInfo to correlate type counts and metadata.
-- Supports filtering by namespace, name pattern, visibility, and type kind.
+ISpy.Models.ISpyTypeInfo. Includes FullName, Namespace, Kind, BaseType, visibility flags, and AssemblyPath.
 
 ## RELATED LINKS
 
-[Get-AssemblyInfo](Get-AssemblyInfo.md)
-[Get-Dependency](Get-Dependency.md)
 [Expand-Type](Expand-Type.md)
+[Get-AssemblyInfo](Get-AssemblyInfo.md)

@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/Get-Dependency.md
 schema: 2.0.0
 ---
 
@@ -9,60 +9,72 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Analyzes and lists assembly dependencies and references.
+Lists the assembly references declared by a .NET library.
 
 ## SYNTAX
 
 ```powershell
-Get-Dependency [[-Path] <String>] [[-TypeName] <String>] [-ExternalOnly] [<CommonParameters>]
+Get-Dependency [[-Path] <string>] [[-TypeName] <string>] [-ExternalOnly] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
-The `Get-Dependency` cmdlet analyzes a .NET assembly and returns information about its dependencies and referenced assemblies.
+Shows the names, versions, cultures, and public-key tokens of assemblies referenced by a library. Referenced assemblies do not need to be installed: this command lists declared references, not whether they can be found or loaded.
 
 ## EXAMPLES
 
-### Example 1: Show dependencies for a system assembly
+### Example 1: List a library's references
 
 ```powershell
-PS C:\> Get-Dependency -Path "$PSHOME/Humanizer.dll"
+Get-Dependency -Path ./Library.dll
 ```
 
-This command lists assemblies referenced by the specified system library.  
+Lists the assemblies referenced by Library.dll.
 
-### Example 2: Show external-only dependencies for a local assembly
+### Example 2: Inspect a loaded module's references
 
 ```powershell
-PS C:\> Get-Dependency -Path './lib/MyLibrary.dll' -ExternalOnly
+Get-Module ISpy | Get-Dependency -ExternalOnly
 ```
 
-This command lists only external references (skips self-references) for `MyLibrary.dll`.  
+Lists references from the loaded ISpy assembly, excluding references to itself.
 
-### Example 3: Resolve dependencies from a loaded type
+### Example 3: Find references to a particular assembly
 
 ```powershell
-PS C:\> Get-Dependency -TypeName 'System.Web.HttpUtility'
+Get-ChildItem ./lib -Filter *.dll | Get-Dependency | Where-Object Name -EQ System.Text.Json
 ```
 
-This command resolves the loaded type to its defining assembly and returns referenced dependencies without requiring `-Path`.
+Finds libraries in the directory that declare a reference to System.Text.Json.
 
 ## PARAMETERS
 
+### -ExternalOnly
+
+Exclude references to the assembly being inspected.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
 ### -Path
 
-Specifies the path to the .NET assembly file to analyze.
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ```yaml
 Type: String
+Aliases: AssemblyPath, PSPath, FilePath
 Required: False
 Position: 0
-Accept pipeline input: True (ByPropertyName, ByValue)
+Accept pipeline input: True (ByValue, ByPropertyName)
 ```
 
 ### -TypeName
 
-Resolves the assembly from a currently loaded type name when `-Path` is omitted.
+The name of a loaded type whose assembly references should be listed. Used when -Path is omitted.
 
 ```yaml
 Type: String
@@ -71,29 +83,15 @@ Position: 1
 Accept pipeline input: False
 ```
 
-### -ExternalOnly
-
-Only return external dependencies (skip self-references).
-
-```yaml
-Type: SwitchParameter
-Required: False
-Position: Named
-```
-
 ## INPUTS
 
-System.String — accepts assembly file paths from the pipeline.
+Accepts an assembly path, file, reflection assembly or type, binary cmdlet/module, or an ISpy result that identifies an assembly file.
 
 ## OUTPUTS
 
-### ISpy.Models.ISpyDependencyInfo
-
-## NOTES
-
-- Use `-ExternalOnly` to filter out self-references.
+ISpy.Models.ISpyDependencyInfo. One object per assembly reference.
 
 ## RELATED LINKS
 
 [Get-AssemblyInfo](Get-AssemblyInfo.md)
-[Get-Type](Get-Type.md)
+[Test-AssemblyCompatibility](Test-AssemblyCompatibility.md)
