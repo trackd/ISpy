@@ -27,6 +27,7 @@
     NestedModules          = @()
     FunctionsToExport      = @()
     CmdletsToExport        = @(
+        'Compare-Assembly'
         'Expand-Type'
         'Export-DecompiledSource'
         'Get-AssemblyInfo'
@@ -36,6 +37,7 @@
         'New-Decompiler'
         'New-DecompilerFormattingOption'
         'New-DecompilerSetting'
+        'Test-AssemblyCompatibility'
     )
     VariablesToExport      = @()
     AliasesToExport        = @(

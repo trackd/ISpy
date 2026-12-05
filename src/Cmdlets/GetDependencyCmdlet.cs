@@ -12,6 +12,7 @@ public class GetDependencyCmdlet : PSCmdlet {
         HelpMessage = "Path to the assembly file to analyze")]
     [ValidateNotNullOrEmpty]
     [Alias("AssemblyPath", "PSPath", "FilePath")]
+    [AssemblyPathTransformation]
     public string? Path { get; set; }
 
     [Parameter(
@@ -51,14 +52,14 @@ public class GetDependencyCmdlet : PSCmdlet {
             AssemblyReferenceHandleCollection assemblyReferences = metadataReader.AssemblyReferences;
             WriteVerbose($"Found {assemblyReferences.Count} dependencies");
 
+            string? currentName = ExternalOnly.IsPresent
+                ? metadataReader.GetString(metadataReader.GetAssemblyDefinition().Name)
+                : null;
             foreach (AssemblyReferenceHandle assemblyRef in assemblyReferences) {
                 System.Reflection.Metadata.AssemblyReference reference = metadataReader.GetAssemblyReference(assemblyRef);
                 string name = metadataReader.GetString(reference.Name);
 
                 if (ExternalOnly.IsPresent) {
-                    // Get current assembly name for comparison
-                    AssemblyDefinition assemblyDef = metadataReader.GetAssemblyDefinition();
-                    string currentName = metadataReader.GetString(assemblyDef.Name);
                     if (name == currentName) {
                         continue; // Skip self-references
                     }
@@ -67,8 +68,7 @@ public class GetDependencyCmdlet : PSCmdlet {
                 Version version = reference.Version;
                 string culture = reference.Culture.IsNil ? "neutral" : metadataReader.GetString(reference.Culture);
                 string publicKeyOrToken = reference.PublicKeyOrToken.IsNil ? "null" :
-                    string.Concat(metadataReader.GetBlobBytes(reference.PublicKeyOrToken).
-                    Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
+                    HexEncoding.Encode(metadataReader.GetBlobBytes(reference.PublicKeyOrToken));
 
                 var dependencyInfo = new ISpyDependencyInfo {
                     Name = name,

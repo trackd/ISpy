@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/New-DecompilerSetting.md
 schema: 2.0.0
 ---
 
@@ -9,52 +9,54 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Creates a configurable `DecompilerSettings` instance for reuse across decompilation cmdlets.
+Chooses C# syntax and formatting preferences for decompilation.
 
 ## SYNTAX
 
 ```powershell
-New-DecompilerSetting [-LanguageVersion <LanguageVersion>] [-CSharpFormattingOptions <CSharpFormattingOptions>] [<CommonParameters>]
+New-DecompilerSetting [-LanguageVersion <LanguageVersion>] [-DecompilerFormattingOption <CSharpFormattingOptions>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
-`New-DecompilerSetting` builds a `DecompilerSettings` object for ILSpy-based cmdlets. It supports language version selection, accepts `CSharpFormattingOptions`, and dynamically exposes writable boolean `DecompilerSettings` switches so you can quickly shape decompilation behavior.
+Create reusable settings for Expand-Type, Get-DecompiledSource, Export-DecompiledSource, or New-Decompiler. Choose a language version, enable syntax preferences, and attach formatting options from New-DecompilerFormattingOption.
 
-Most writable `DecompilerSettings` properties are boolean toggles, so this cmdlet primarily surfaces switch-style dynamic parameters. For richer formatting controls (`int`, `string`, enums), use `New-DecompilerFormattingOption` and pass the result to `-CSharpFormattingOptions`.
+Options you omit keep their decompiler defaults. To disable a boolean option, pass it explicitly as false, for example -UsingDeclarations:$false. The preferences affect the displayed source, not the assembly being inspected.
 
 ## EXAMPLES
 
-### Example 1: Create default settings
+### Example 1: Use a source preference
 
 ```powershell
-PS C:\> New-DecompilerSetting
+$settings = New-DecompilerSetting -AlwaysUseBraces
+[Math]::Truncate | Expand-Type -Settings $settings
 ```
 
-Creates a default `DecompilerSettings` object.
+Displays source using the chosen brace preference.
 
-### Example 2: Set language version and dead-code cleanup
+### Example 2: Choose language features
 
 ```powershell
-PS C:\> New-DecompilerSetting -LanguageVersion CSharp11 -RemoveDeadCode -RemoveDeadStores
+$settings = New-DecompilerSetting -LanguageVersion CSharp10_0 -UsingDeclarations:$false
 ```
 
-Creates settings that target C# 11 and remove dead code/stores.
+Selects C# 10 syntax and omits using directives.
 
-### Example 3: Attach formatting options
+### Example 3: Combine syntax and formatting choices
 
 ```powershell
-PS C:\> $fmt = New-DecompilerFormattingOption -IndentSwitchBody
-PS C:\> $settings = New-DecompilerSetting -CSharpFormattingOptions $fmt -UsingDeclarations
+$format = New-DecompilerFormattingOption -IndentationString '  ' -MethodBraceStyle EndOfLine
+$settings = New-DecompilerSetting -CSharpFormattingOptions $format
+[Math]::Round | Expand-Type -Settings $settings
 ```
 
-Creates settings that include custom C# formatting preferences.
+Combines two-space indentation and brace placement in reusable settings.
 
 ## PARAMETERS
 
 ### -AggressiveInlining
 
-Set DecompilerSettings.AggressiveInlining to $true.
+Inline local values more aggressively to simplify the displayed code.
 
 ```yaml
 Type: SwitchParameter
@@ -65,7 +67,7 @@ Accept pipeline input: False
 
 ### -AggressiveScalarReplacementOfAggregates
 
-Set DecompilerSettings.AggressiveScalarReplacementOfAggregates to $true.
+Allow more aggressive simplification of temporary composite values.
 
 ```yaml
 Type: SwitchParameter
@@ -76,7 +78,7 @@ Accept pipeline input: False
 
 ### -AlwaysCastTargetsOfExplicitInterfaceImplementationCalls
 
-Set DecompilerSettings.AlwaysCastTargetsOfExplicitInterfaceImplementationCalls to $true.
+Show an explicit interface cast when calling an explicitly implemented interface method.
 
 ```yaml
 Type: SwitchParameter
@@ -87,7 +89,7 @@ Accept pipeline input: False
 
 ### -AlwaysMoveInitializer
 
-Set DecompilerSettings.AlwaysMoveInitializer to $true.
+Prefer field initializers over equivalent assignments at the start of constructors.
 
 ```yaml
 Type: SwitchParameter
@@ -98,7 +100,7 @@ Accept pipeline input: False
 
 ### -AlwaysQualifyMemberReferences
 
-Set DecompilerSettings.AlwaysQualifyMemberReferences to $true.
+Qualify member references, for example this.Read() instead of Read().
 
 ```yaml
 Type: SwitchParameter
@@ -109,7 +111,7 @@ Accept pipeline input: False
 
 ### -AlwaysShowEnumMemberValues
 
-Set DecompilerSettings.AlwaysShowEnumMemberValues to $true.
+Show a numeric value for every enum member, including consecutive values.
 
 ```yaml
 Type: SwitchParameter
@@ -120,7 +122,7 @@ Accept pipeline input: False
 
 ### -AlwaysUseBraces
 
-Set DecompilerSettings.AlwaysUseBraces to $true.
+Use braces even for blocks containing a single statement.
 
 ```yaml
 Type: SwitchParameter
@@ -131,7 +133,7 @@ Accept pipeline input: False
 
 ### -AlwaysUseGlobal
 
-Set DecompilerSettings.AlwaysUseGlobal to $true.
+Qualify namespace references with global::.
 
 ```yaml
 Type: SwitchParameter
@@ -142,7 +144,7 @@ Accept pipeline input: False
 
 ### -AnonymousMethods
 
-Set DecompilerSettings.AnonymousMethods to $true.
+Reconstruct anonymous methods and lambdas.
 
 ```yaml
 Type: SwitchParameter
@@ -153,7 +155,7 @@ Accept pipeline input: False
 
 ### -AnonymousTypes
 
-Set DecompilerSettings.AnonymousTypes to $true.
+Use anonymous type syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -164,7 +166,7 @@ Accept pipeline input: False
 
 ### -ApplyWindowsRuntimeProjections
 
-Set DecompilerSettings.ApplyWindowsRuntimeProjections to $true.
+Present Windows Runtime types using their .NET equivalents.
 
 ```yaml
 Type: SwitchParameter
@@ -175,7 +177,7 @@ Accept pipeline input: False
 
 ### -ArrayInitializers
 
-Set DecompilerSettings.ArrayInitializers to $true.
+Use array initializer syntax. Disabling it can produce code that cannot be recompiled.
 
 ```yaml
 Type: SwitchParameter
@@ -186,7 +188,7 @@ Accept pipeline input: False
 
 ### -AssumeArrayLengthFitsIntoInt32
 
-Set DecompilerSettings.AssumeArrayLengthFitsIntoInt32 to $true.
+Allow array-length conversions to be simplified on the assumption that the length fits in a 32-bit integer.
 
 ```yaml
 Type: SwitchParameter
@@ -197,7 +199,7 @@ Accept pipeline input: False
 
 ### -AsyncAwait
 
-Set DecompilerSettings.AsyncAwait to $true.
+Reconstruct async methods using async and await.
 
 ```yaml
 Type: SwitchParameter
@@ -208,7 +210,7 @@ Accept pipeline input: False
 
 ### -AsyncEnumerator
 
-Set DecompilerSettings.AsyncEnumerator to $true.
+Reconstruct asynchronous iterators. Requires AsyncAwait.
 
 ```yaml
 Type: SwitchParameter
@@ -219,7 +221,7 @@ Accept pipeline input: False
 
 ### -AsyncUsingAndForEachStatement
 
-Set DecompilerSettings.AsyncUsingAndForEachStatement to $true.
+Use await using and await foreach where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -230,7 +232,7 @@ Accept pipeline input: False
 
 ### -AutoLoadAssemblyReferences
 
-Set DecompilerSettings.AutoLoadAssemblyReferences to $true.
+Allow referenced assemblies to be read when needed for decompilation.
 
 ```yaml
 Type: SwitchParameter
@@ -241,7 +243,7 @@ Accept pipeline input: False
 
 ### -AutomaticEvents
 
-Set DecompilerSettings.AutomaticEvents to $true.
+Use field-like event syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -252,7 +254,7 @@ Accept pipeline input: False
 
 ### -AutomaticProperties
 
-Set DecompilerSettings.AutomaticProperties to $true.
+Use auto-property syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -263,7 +265,7 @@ Accept pipeline input: False
 
 ### -AwaitInCatchFinally
 
-Set DecompilerSettings.AwaitInCatchFinally to $true.
+Allow await expressions in catch and finally blocks. Requires AsyncAwait.
 
 ```yaml
 Type: SwitchParameter
@@ -274,7 +276,7 @@ Accept pipeline input: False
 
 ### -CheckedOperators
 
-Set DecompilerSettings.CheckedOperators to $true.
+Use user-defined checked operator syntax.
 
 ```yaml
 Type: SwitchParameter
@@ -285,7 +287,7 @@ Accept pipeline input: False
 
 ### -CheckForOverflowUnderflow
 
-Set DecompilerSettings.CheckForOverflowUnderflow to $true.
+Show checked arithmetic where overflow or underflow checks apply.
 
 ```yaml
 Type: SwitchParameter
@@ -296,7 +298,7 @@ Accept pipeline input: False
 
 ### -CovariantReturns
 
-Set DecompilerSettings.CovariantReturns to $true.
+Use covariant return types in overriding members.
 
 ```yaml
 Type: SwitchParameter
@@ -307,7 +309,7 @@ Accept pipeline input: False
 
 ### -DecimalConstants
 
-Set DecompilerSettings.DecimalConstants to $true.
+Show decimal constants as numeric literals.
 
 ```yaml
 Type: SwitchParameter
@@ -318,7 +320,7 @@ Accept pipeline input: False
 
 ### -DecompileMemberBodies
 
-Set DecompilerSettings.DecompileMemberBodies to $true.
+Include method and accessor bodies rather than declarations alone.
 
 ```yaml
 Type: SwitchParameter
@@ -329,7 +331,7 @@ Accept pipeline input: False
 
 ### -DecompilerFormattingOption
 
-Use New-DecompilerFormattingOption to create a formatting options object with specific settings.
+Formatting preferences from New-DecompilerFormattingOption. CSharpFormattingOptions is an alias for this parameter.
 
 ```yaml
 Type: CSharpFormattingOptions
@@ -341,7 +343,7 @@ Accept pipeline input: False
 
 ### -Deconstruction
 
-Set DecompilerSettings.Deconstruction to $true.
+Reconstruct tuple and object deconstruction.
 
 ```yaml
 Type: SwitchParameter
@@ -352,7 +354,7 @@ Accept pipeline input: False
 
 ### -DefaultLiterals
 
-Set DecompilerSettings.DefaultLiterals to $true.
+Use default instead of default(T) where the surrounding code supplies the type.
 
 ```yaml
 Type: SwitchParameter
@@ -363,7 +365,7 @@ Accept pipeline input: False
 
 ### -DictionaryInitializers
 
-Set DecompilerSettings.DictionaryInitializers to $true.
+Use dictionary initializer syntax. Requires ObjectOrCollectionInitializers.
 
 ```yaml
 Type: SwitchParameter
@@ -374,7 +376,7 @@ Accept pipeline input: False
 
 ### -Discards
 
-Set DecompilerSettings.Discards to $true.
+Use discards for values that are not needed.
 
 ```yaml
 Type: SwitchParameter
@@ -385,7 +387,7 @@ Accept pipeline input: False
 
 ### -DoWhileStatement
 
-Set DecompilerSettings.DoWhileStatement to $true.
+Reconstruct do-while loops.
 
 ```yaml
 Type: SwitchParameter
@@ -396,7 +398,7 @@ Accept pipeline input: False
 
 ### -Dynamic
 
-Set DecompilerSettings.Dynamic to $true.
+Use dynamic types and operations where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -407,7 +409,7 @@ Accept pipeline input: False
 
 ### -ExpandMemberDefinitions
 
-Set DecompilerSettings.ExpandMemberDefinitions to $true.
+Expand member definitions in the displayed code.
 
 ```yaml
 Type: SwitchParameter
@@ -418,7 +420,7 @@ Accept pipeline input: False
 
 ### -ExpandParamsArguments
 
-Set DecompilerSettings.ExpandParamsArguments to $true.
+Show individual params arguments instead of an explicit argument array.
 
 ```yaml
 Type: SwitchParameter
@@ -429,7 +431,7 @@ Accept pipeline input: False
 
 ### -ExpandUsingDeclarations
 
-Set DecompilerSettings.ExpandUsingDeclarations to $true.
+Expand using declarations in the displayed code.
 
 ```yaml
 Type: SwitchParameter
@@ -440,7 +442,7 @@ Accept pipeline input: False
 
 ### -ExpandXmlDocumentationComments
 
-Set DecompilerSettings.ExpandXmlDocumentationComments to $true.
+Expand XML documentation comments when documentation is available.
 
 ```yaml
 Type: SwitchParameter
@@ -451,7 +453,7 @@ Accept pipeline input: False
 
 ### -ExpressionTrees
 
-Set DecompilerSettings.ExpressionTrees to $true.
+Reconstruct expression-tree expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -462,7 +464,7 @@ Accept pipeline input: False
 
 ### -ExtensionMembers
 
-Set DecompilerSettings.ExtensionMembers to $true.
+Use extension-member syntax where supported by the selected C# version.
 
 ```yaml
 Type: SwitchParameter
@@ -473,7 +475,7 @@ Accept pipeline input: False
 
 ### -ExtensionMethods
 
-Set DecompilerSettings.ExtensionMethods to $true.
+Use extension-method call syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -484,7 +486,7 @@ Accept pipeline input: False
 
 ### -ExtensionMethodsInCollectionInitializers
 
-Set DecompilerSettings.ExtensionMethodsInCollectionInitializers to $true.
+Allow extension Add methods in collection initializers. Requires ObjectOrCollectionInitializers.
 
 ```yaml
 Type: SwitchParameter
@@ -495,7 +497,7 @@ Accept pipeline input: False
 
 ### -FieldKeyword
 
-Set DecompilerSettings.FieldKeyword to $true.
+Use the field keyword for backing-field access inside property accessors.
 
 ```yaml
 Type: SwitchParameter
@@ -506,7 +508,7 @@ Accept pipeline input: False
 
 ### -FileScopedNamespaces
 
-Set DecompilerSettings.FileScopedNamespaces to $true.
+Use file-scoped namespace declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -517,7 +519,7 @@ Accept pipeline input: False
 
 ### -FirstClassSpanTypes
 
-Set DecompilerSettings.FirstClassSpanTypes to $true.
+Use built-in language conversions for Span and ReadOnlySpan where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -528,7 +530,7 @@ Accept pipeline input: False
 
 ### -FixedBuffers
 
-Set DecompilerSettings.FixedBuffers to $true.
+Reconstruct fixed-size unsafe buffers.
 
 ```yaml
 Type: SwitchParameter
@@ -539,7 +541,7 @@ Accept pipeline input: False
 
 ### -FoldBraces
 
-Set DecompilerSettings.FoldBraces to $true.
+Include brace-folding hints for output consumers that support them.
 
 ```yaml
 Type: SwitchParameter
@@ -550,7 +552,7 @@ Accept pipeline input: False
 
 ### -ForEachStatement
 
-Set DecompilerSettings.ForEachStatement to $true.
+Reconstruct foreach loops.
 
 ```yaml
 Type: SwitchParameter
@@ -561,7 +563,7 @@ Accept pipeline input: False
 
 ### -ForEachWithGetEnumeratorExtension
 
-Set DecompilerSettings.ForEachWithGetEnumeratorExtension to $true.
+Allow extension GetEnumerator methods in foreach loops.
 
 ```yaml
 Type: SwitchParameter
@@ -572,7 +574,7 @@ Accept pipeline input: False
 
 ### -ForStatement
 
-Set DecompilerSettings.ForStatement to $true.
+Reconstruct for loops.
 
 ```yaml
 Type: SwitchParameter
@@ -583,7 +585,7 @@ Accept pipeline input: False
 
 ### -FunctionPointers
 
-Set DecompilerSettings.FunctionPointers to $true.
+Use delegate* function-pointer syntax instead of IntPtr.
 
 ```yaml
 Type: SwitchParameter
@@ -594,7 +596,7 @@ Accept pipeline input: False
 
 ### -GetterOnlyAutomaticProperties
 
-Set DecompilerSettings.GetterOnlyAutomaticProperties to $true.
+Use getter-only auto-properties where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -605,7 +607,7 @@ Accept pipeline input: False
 
 ### -InitAccessors
 
-Set DecompilerSettings.InitAccessors to $true.
+Use init accessors for initialization-only properties.
 
 ```yaml
 Type: SwitchParameter
@@ -616,7 +618,7 @@ Accept pipeline input: False
 
 ### -InlineArrays
 
-Set DecompilerSettings.InlineArrays to $true.
+Use inline-array syntax and operations where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -627,7 +629,7 @@ Accept pipeline input: False
 
 ### -IntroduceIncrementAndDecrement
 
-Set DecompilerSettings.IntroduceIncrementAndDecrement to $true.
+Use ++ and -- instead of equivalent assignments.
 
 ```yaml
 Type: SwitchParameter
@@ -638,7 +640,7 @@ Accept pipeline input: False
 
 ### -IntroducePrivateProtectedAccessibility
 
-Set DecompilerSettings.IntroducePrivateProtectedAccessibility to $true.
+Use private protected accessibility where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -649,7 +651,7 @@ Accept pipeline input: False
 
 ### -IntroduceReadonlyAndInModifiers
 
-Set DecompilerSettings.IntroduceReadonlyAndInModifiers to $true.
+Use readonly and in modifiers where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -660,7 +662,7 @@ Accept pipeline input: False
 
 ### -IntroduceRefModifiersOnStructs
 
-Set DecompilerSettings.IntroduceRefModifiersOnStructs to $true.
+Use ref struct syntax for ref-like structs.
 
 ```yaml
 Type: SwitchParameter
@@ -671,7 +673,7 @@ Accept pipeline input: False
 
 ### -IntroduceUnmanagedConstraint
 
-Set DecompilerSettings.IntroduceUnmanagedConstraint to $true.
+Use unmanaged constraints on generic type parameters.
 
 ```yaml
 Type: SwitchParameter
@@ -682,7 +684,7 @@ Accept pipeline input: False
 
 ### -LambdaOptionalAndParamsParameters
 
-Set DecompilerSettings.LambdaOptionalAndParamsParameters to $true.
+Preserve optional and params parameters on lambdas where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -693,19 +695,19 @@ Accept pipeline input: False
 
 ### -LanguageVersion
 
-C# Language version to be used by the decompiler  
-Accepted values: CSharp1, CSharp2, CSharp3, CSharp4, CSharp5, CSharp6, CSharp7, CSharp7_1, CSharp7_2, CSharp7_3, CSharp8_0, CSharp9_0, CSharp10_0, CSharp11_0, CSharp12_0, CSharp13_0, CSharp14_0, CSharp15_0, Preview, Latest.
+The C# language version to use in decompiled output. Syntax options depend on this selection.
 
 ```yaml
 Type: LanguageVersion
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: CSharp1, CSharp2, CSharp3, CSharp4, CSharp5, CSharp6, CSharp7, CSharp7_1, CSharp7_2, CSharp7_3, CSharp8_0, CSharp9_0, CSharp10_0, CSharp11_0, CSharp12_0, CSharp13_0, CSharp14_0, CSharp15_0, Preview, Latest
 ```
 
 ### -LifetimeAnnotations
 
-Set DecompilerSettings.LifetimeAnnotations to $true.
+Include lifetime annotations where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -716,7 +718,7 @@ Accept pipeline input: False
 
 ### -LiftNullables
 
-Set DecompilerSettings.LiftNullables to $true.
+Use nullable operators instead of expanded null-handling code.
 
 ```yaml
 Type: SwitchParameter
@@ -727,7 +729,7 @@ Accept pipeline input: False
 
 ### -LoadInMemory
 
-Set DecompilerSettings.LoadInMemory to $true.
+Read assemblies into memory. Decompilation commands in this module already do so.
 
 ```yaml
 Type: SwitchParameter
@@ -738,7 +740,7 @@ Accept pipeline input: False
 
 ### -LocalFunctions
 
-Set DecompilerSettings.LocalFunctions to $true.
+Reconstruct local functions.
 
 ```yaml
 Type: SwitchParameter
@@ -749,7 +751,7 @@ Accept pipeline input: False
 
 ### -LockStatement
 
-Set DecompilerSettings.LockStatement to $true.
+Reconstruct lock statements.
 
 ```yaml
 Type: SwitchParameter
@@ -760,7 +762,7 @@ Accept pipeline input: False
 
 ### -MakeAssignmentExpressions
 
-Set DecompilerSettings.MakeAssignmentExpressions to $true.
+Allow assignments within expressions, such as a while condition.
 
 ```yaml
 Type: SwitchParameter
@@ -771,7 +773,7 @@ Accept pipeline input: False
 
 ### -NamedArguments
 
-Set DecompilerSettings.NamedArguments to $true.
+Use named arguments where appropriate.
 
 ```yaml
 Type: SwitchParameter
@@ -782,7 +784,7 @@ Accept pipeline input: False
 
 ### -NativeIntegers
 
-Set DecompilerSettings.NativeIntegers to $true.
+Use nint and nuint syntax for native integer types.
 
 ```yaml
 Type: SwitchParameter
@@ -793,7 +795,7 @@ Accept pipeline input: False
 
 ### -NonTrailingNamedArguments
 
-Set DecompilerSettings.NonTrailingNamedArguments to $true.
+Allow named arguments before subsequent positional arguments where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -804,7 +806,7 @@ Accept pipeline input: False
 
 ### -NullableReferenceTypes
 
-Set DecompilerSettings.NullableReferenceTypes to $true.
+Show nullable reference-type annotations.
 
 ```yaml
 Type: SwitchParameter
@@ -815,7 +817,7 @@ Accept pipeline input: False
 
 ### -NullPropagation
 
-Set DecompilerSettings.NullPropagation to $true.
+Use ?. and ?[] for null-conditional operations.
 
 ```yaml
 Type: SwitchParameter
@@ -826,7 +828,7 @@ Accept pipeline input: False
 
 ### -NumericIntPtr
 
-Set DecompilerSettings.NumericIntPtr to $true.
+Treat IntPtr and UIntPtr values as native integers.
 
 ```yaml
 Type: SwitchParameter
@@ -837,7 +839,7 @@ Accept pipeline input: False
 
 ### -ObjectOrCollectionInitializers
 
-Set DecompilerSettings.ObjectOrCollectionInitializers to $true.
+Use object and collection initializer syntax.
 
 ```yaml
 Type: SwitchParameter
@@ -848,7 +850,7 @@ Accept pipeline input: False
 
 ### -OptionalArguments
 
-Set DecompilerSettings.OptionalArguments to $true.
+Omit arguments that use their optional default values where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -859,7 +861,7 @@ Accept pipeline input: False
 
 ### -OutVariables
 
-Set DecompilerSettings.OutVariables to $true.
+Declare out variables at the call site where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -870,7 +872,7 @@ Accept pipeline input: False
 
 ### -ParamsCollections
 
-Set DecompilerSettings.ParamsCollections to $true.
+Use params collections where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -881,7 +883,7 @@ Accept pipeline input: False
 
 ### -PatternBasedFixedStatement
 
-Set DecompilerSettings.PatternBasedFixedStatement to $true.
+Use pattern-based fixed statements where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -892,7 +894,7 @@ Accept pipeline input: False
 
 ### -PatternCombinators
 
-Set DecompilerSettings.PatternCombinators to $true.
+Use and, or, and not patterns.
 
 ```yaml
 Type: SwitchParameter
@@ -903,7 +905,7 @@ Accept pipeline input: False
 
 ### -PatternMatching
 
-Set DecompilerSettings.PatternMatching to $true.
+Reconstruct pattern-matching expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -914,7 +916,7 @@ Accept pipeline input: False
 
 ### -QueryExpressions
 
-Set DecompilerSettings.QueryExpressions to $true.
+Use LINQ query syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -925,7 +927,7 @@ Accept pipeline input: False
 
 ### -Ranges
 
-Set DecompilerSettings.Ranges to $true.
+Use index and range syntax such as ^1 and 1..3.
 
 ```yaml
 Type: SwitchParameter
@@ -936,7 +938,7 @@ Accept pipeline input: False
 
 ### -ReadOnlyMethods
 
-Set DecompilerSettings.ReadOnlyMethods to $true.
+Use readonly modifiers on applicable struct methods.
 
 ```yaml
 Type: SwitchParameter
@@ -947,7 +949,7 @@ Accept pipeline input: False
 
 ### -RecordClasses
 
-Set DecompilerSettings.RecordClasses to $true.
+Reconstruct record classes.
 
 ```yaml
 Type: SwitchParameter
@@ -958,7 +960,7 @@ Accept pipeline input: False
 
 ### -RecordStructs
 
-Set DecompilerSettings.RecordStructs to $true.
+Reconstruct record structs.
 
 ```yaml
 Type: SwitchParameter
@@ -969,7 +971,7 @@ Accept pipeline input: False
 
 ### -RecursivePatternMatching
 
-Set DecompilerSettings.RecursivePatternMatching to $true.
+Use recursive property and positional patterns.
 
 ```yaml
 Type: SwitchParameter
@@ -980,7 +982,7 @@ Accept pipeline input: False
 
 ### -RefExtensionMethods
 
-Set DecompilerSettings.RefExtensionMethods to $true.
+Use ref extension methods where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -991,7 +993,7 @@ Accept pipeline input: False
 
 ### -RefReadOnlyParameters
 
-Set DecompilerSettings.RefReadOnlyParameters to $true.
+Show ref readonly parameter modifiers.
 
 ```yaml
 Type: SwitchParameter
@@ -1002,7 +1004,7 @@ Accept pipeline input: False
 
 ### -RelationalPatterns
 
-Set DecompilerSettings.RelationalPatterns to $true.
+Use relational patterns such as > 0.
 
 ```yaml
 Type: SwitchParameter
@@ -1013,7 +1015,7 @@ Accept pipeline input: False
 
 ### -RemoveDeadCode
 
-Set DecompilerSettings.RemoveDeadCode to $true.
+Omit unreachable code.
 
 ```yaml
 Type: SwitchParameter
@@ -1024,7 +1026,7 @@ Accept pipeline input: False
 
 ### -RemoveDeadStores
 
-Set DecompilerSettings.RemoveDeadStores to $true.
+Omit assignments whose values are never used.
 
 ```yaml
 Type: SwitchParameter
@@ -1035,7 +1037,7 @@ Accept pipeline input: False
 
 ### -RequiredMembers
 
-Set DecompilerSettings.RequiredMembers to $true.
+Show required member modifiers.
 
 ```yaml
 Type: SwitchParameter
@@ -1046,7 +1048,7 @@ Accept pipeline input: False
 
 ### -ScopedRef
 
-Set DecompilerSettings.ScopedRef to $true.
+Show scoped modifiers where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -1057,7 +1059,7 @@ Accept pipeline input: False
 
 ### -SeparateLocalVariableDeclarations
 
-Set DecompilerSettings.SeparateLocalVariableDeclarations to $true.
+Separate local variable declarations from their initial assignments.
 
 ```yaml
 Type: SwitchParameter
@@ -1068,7 +1070,7 @@ Accept pipeline input: False
 
 ### -ShowDebugInfo
 
-Set DecompilerSettings.ShowDebugInfo to $true.
+Include available debug information in the output.
 
 ```yaml
 Type: SwitchParameter
@@ -1079,7 +1081,7 @@ Accept pipeline input: False
 
 ### -ShowXmlDocumentation
 
-Set DecompilerSettings.ShowXmlDocumentation to $true.
+Include XML documentation comments when documentation is available.
 
 ```yaml
 Type: SwitchParameter
@@ -1090,7 +1092,7 @@ Accept pipeline input: False
 
 ### -SortCustomAttributes
 
-Set DecompilerSettings.SortCustomAttributes to $true.
+Sort attributes in the displayed source.
 
 ```yaml
 Type: SwitchParameter
@@ -1101,7 +1103,7 @@ Accept pipeline input: False
 
 ### -SortSwitchSections
 
-Set DecompilerSettings.SortSwitchSections to $true.
+Sort switch sections by label value for more stable output across builds.
 
 ```yaml
 Type: SwitchParameter
@@ -1112,7 +1114,7 @@ Accept pipeline input: False
 
 ### -SparseIntegerSwitch
 
-Set DecompilerSettings.SparseIntegerSwitch to $true.
+Recognize sparse integer switch statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1123,7 +1125,7 @@ Accept pipeline input: False
 
 ### -StackAllocInitializers
 
-Set DecompilerSettings.StackAllocInitializers to $true.
+Use stackalloc initializer syntax.
 
 ```yaml
 Type: SwitchParameter
@@ -1134,7 +1136,7 @@ Accept pipeline input: False
 
 ### -StaticLocalFunctions
 
-Set DecompilerSettings.StaticLocalFunctions to $true.
+Mark applicable local functions as static.
 
 ```yaml
 Type: SwitchParameter
@@ -1145,7 +1147,7 @@ Accept pipeline input: False
 
 ### -StringConcat
 
-Set DecompilerSettings.StringConcat to $true.
+Show string concatenation with + instead of explicit string.Concat calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1156,7 +1158,7 @@ Accept pipeline input: False
 
 ### -StringInterpolation
 
-Set DecompilerSettings.StringInterpolation to $true.
+Use interpolated strings where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1167,7 +1169,7 @@ Accept pipeline input: False
 
 ### -StructDefaultConstructorsAndFieldInitializers
 
-Set DecompilerSettings.StructDefaultConstructorsAndFieldInitializers to $true.
+Use struct field initializers and parameterless constructors where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -1178,7 +1180,7 @@ Accept pipeline input: False
 
 ### -SwitchExpressions
 
-Set DecompilerSettings.SwitchExpressions to $true.
+Use switch expressions where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1189,7 +1191,7 @@ Accept pipeline input: False
 
 ### -SwitchOnReadOnlySpanChar
 
-Set DecompilerSettings.SwitchOnReadOnlySpanChar to $true.
+Use switch statements on character spans where supported.
 
 ```yaml
 Type: SwitchParameter
@@ -1200,7 +1202,7 @@ Accept pipeline input: False
 
 ### -SwitchStatementOnString
 
-Set DecompilerSettings.SwitchStatementOnString to $true.
+Reconstruct switch statements on strings.
 
 ```yaml
 Type: SwitchParameter
@@ -1211,7 +1213,7 @@ Accept pipeline input: False
 
 ### -ThrowExpressions
 
-Set DecompilerSettings.ThrowExpressions to $true.
+Use throw expressions where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1222,7 +1224,7 @@ Accept pipeline input: False
 
 ### -ThrowOnAssemblyResolveErrors
 
-Set DecompilerSettings.ThrowOnAssemblyResolveErrors to $true.
+Stop decompilation when a required assembly reference cannot be found.
 
 ```yaml
 Type: SwitchParameter
@@ -1233,7 +1235,7 @@ Accept pipeline input: False
 
 ### -TupleComparisons
 
-Set DecompilerSettings.TupleComparisons to $true.
+Use tuple comparison syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1244,7 +1246,7 @@ Accept pipeline input: False
 
 ### -TupleConversions
 
-Set DecompilerSettings.TupleConversions to $true.
+Use implicit conversions between tuples where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1255,7 +1257,7 @@ Accept pipeline input: False
 
 ### -TupleTypes
 
-Set DecompilerSettings.TupleTypes to $true.
+Use tuple syntax, such as (int, string), instead of explicit ValueTuple types.
 
 ```yaml
 Type: SwitchParameter
@@ -1266,7 +1268,7 @@ Accept pipeline input: False
 
 ### -UnsignedRightShift
 
-Set DecompilerSettings.UnsignedRightShift to $true.
+Use the unsigned right-shift operator >>> where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -1277,7 +1279,7 @@ Accept pipeline input: False
 
 ### -UseDebugSymbols
 
-Set DecompilerSettings.UseDebugSymbols to $true.
+Use names from debug symbols when symbols are available.
 
 ```yaml
 Type: SwitchParameter
@@ -1288,7 +1290,7 @@ Accept pipeline input: False
 
 ### -UseEnhancedUsing
 
-Set DecompilerSettings.UseEnhancedUsing to $true.
+Use enhanced using-statement syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1299,7 +1301,7 @@ Accept pipeline input: False
 
 ### -UseExpressionBodyForCalculatedGetterOnlyProperties
 
-Set DecompilerSettings.UseExpressionBodyForCalculatedGetterOnlyProperties to $true.
+Use expression bodies for simple calculated getter-only properties.
 
 ```yaml
 Type: SwitchParameter
@@ -1310,7 +1312,7 @@ Accept pipeline input: False
 
 ### -UseImplicitMethodGroupConversion
 
-Set DecompilerSettings.UseImplicitMethodGroupConversion to $true.
+Use method groups instead of explicit delegate construction where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1321,7 +1323,7 @@ Accept pipeline input: False
 
 ### -UseLambdaSyntax
 
-Set DecompilerSettings.UseLambdaSyntax to $true.
+Use lambda expressions instead of anonymous-method syntax where possible.
 
 ```yaml
 Type: SwitchParameter
@@ -1332,7 +1334,7 @@ Accept pipeline input: False
 
 ### -UseNestedDirectoriesForNamespaces
 
-Set DecompilerSettings.UseNestedDirectoriesForNamespaces to $true.
+Use one directory per namespace segment for ILSpy project export. Does not control Export-DecompiledSource.
 
 ```yaml
 Type: SwitchParameter
@@ -1343,7 +1345,7 @@ Accept pipeline input: False
 
 ### -UseObjectCreationOfGenericTypeParameter
 
-Set DecompilerSettings.UseObjectCreationOfGenericTypeParameter to $true.
+Use new T() for generic parameters with a new() constraint.
 
 ```yaml
 Type: SwitchParameter
@@ -1354,7 +1356,7 @@ Accept pipeline input: False
 
 ### -UsePrimaryConstructorSyntax
 
-Set DecompilerSettings.UsePrimaryConstructorSyntax to $true.
+Use primary constructor syntax for records.
 
 ```yaml
 Type: SwitchParameter
@@ -1365,7 +1367,7 @@ Accept pipeline input: False
 
 ### -UsePrimaryConstructorSyntaxForNonRecordTypes
 
-Set DecompilerSettings.UsePrimaryConstructorSyntaxForNonRecordTypes to $true.
+Use primary constructor syntax for classes and structs.
 
 ```yaml
 Type: SwitchParameter
@@ -1376,7 +1378,7 @@ Accept pipeline input: False
 
 ### -UseRefLocalsForAccurateOrderOfEvaluation
 
-Set DecompilerSettings.UseRefLocalsForAccurateOrderOfEvaluation to $true.
+Use ref locals when needed to preserve the original order of evaluation.
 
 ```yaml
 Type: SwitchParameter
@@ -1387,7 +1389,7 @@ Accept pipeline input: False
 
 ### -UseSdkStyleProjectFormat
 
-Set DecompilerSettings.UseSdkStyleProjectFormat to $true.
+Use SDK-style projects for ILSpy project export. Does not control Export-DecompiledSource.
 
 ```yaml
 Type: SwitchParameter
@@ -1398,7 +1400,7 @@ Accept pipeline input: False
 
 ### -UsingDeclarations
 
-Set DecompilerSettings.UsingDeclarations to $true.
+Include using directives for referenced namespaces.
 
 ```yaml
 Type: SwitchParameter
@@ -1409,7 +1411,7 @@ Accept pipeline input: False
 
 ### -UsingStatement
 
-Set DecompilerSettings.UsingStatement to $true.
+Reconstruct using statements for disposable resources.
 
 ```yaml
 Type: SwitchParameter
@@ -1420,7 +1422,7 @@ Accept pipeline input: False
 
 ### -Utf8StringLiterals
 
-Set DecompilerSettings.Utf8StringLiterals to $true.
+Use UTF-8 string literals where applicable.
 
 ```yaml
 Type: SwitchParameter
@@ -1431,7 +1433,7 @@ Accept pipeline input: False
 
 ### -WithExpressions
 
-Set DecompilerSettings.WithExpressions to $true.
+Use with expressions for applicable object copies.
 
 ```yaml
 Type: SwitchParameter
@@ -1442,7 +1444,7 @@ Accept pipeline input: False
 
 ### -YieldReturn
 
-Set DecompilerSettings.YieldReturn to $true.
+Reconstruct iterators using yield return.
 
 ```yaml
 Type: SwitchParameter
@@ -1457,16 +1459,10 @@ None.
 
 ## OUTPUTS
 
-### ICSharpCode.Decompiler.DecompilerSettings
-
-Returns a configured `DecompilerSettings` instance.
-
-## NOTES
-
-- This cmdlet includes dynamic switch parameters mapped from writable boolean properties on `DecompilerSettings`.
+ICSharpCode.Decompiler.DecompilerSettings. Pass the object to -Settings, or to New-Decompiler -DecompilerSettings.
 
 ## RELATED LINKS
 
-[New-CSharpFormattingOption](New-CSharpFormattingOption.md)
+[New-DecompilerFormattingOption](New-DecompilerFormattingOption.md)
+[Expand-Type](Expand-Type.md)
 [New-Decompiler](New-Decompiler.md)
-[Get-DecompiledSource](Get-DecompiledSource.md)

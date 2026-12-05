@@ -11,6 +11,7 @@ public class NewDecompilerCmdlet : PSCmdlet {
         HelpMessage = "Path to the assembly you want to decompile")]
     [Alias("PSPath", "AssemblyPath", "FilePath")]
     [ValidateNotNullOrEmpty]
+    [AssemblyPathTransformation]
     public string? Path { get; set; }
 
     [Parameter(HelpMessage = "C# Language version to be used by the decompiler")]

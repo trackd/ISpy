@@ -1,179 +1,158 @@
 # ISpy
 
-A PowerShell module for decompiling .NET assemblies using the ILSpy decompiler engine.  
+Inspect .NET libraries from PowerShell: view C# source, find types, list references, and review library upgrades.
 
-## Overview
+ISpy pairs with [TextMate](https://github.com/trackd/TextMate), my PowerShell module for syntax highlighting. Use them together to read decompiled C# with highlighting:
 
-ISpy module provides comprehensive cmdlets to decompile .NET assemblies into readable C# source code.  
-Built on top of the ICSharpCode.Decompiler library (the engine behind ILSpy), it offers a powerful command-line interface for .NET assembly analysis and decompilation tasks.  
+```powershell
+[Math]::Truncate | Expand-Type | Format-TextMate
+```
 
-### Key Features
-
-- **Complete Assembly Decompilation**: Decompile entire .NET assemblies to organized C# source code
-- **Targeted Type Analysis**: Focus on specific types, methods, or namespaces  
-- **Cross-Platform Support**: Works with .NET Framework, .NET Core, and .NET 5+ assemblies
-- **Flexible Output Options**: Console output, single files, or organized directory structures
-- **Advanced Search Capabilities**: Find types and methods across multiple assemblies
-- **Pipeline Integration**: Full PowerShell pipeline support for batch operations
-- **Dependency Analysis**: Analyze assembly dependencies and relationships
-- **Syntax highlighting**: PowerShell Module [TextMate](https://github.com/trackd/TextMate), pipe `Expand-Type` output to `Format-TextMate`
-
-## Installation
+## Install
 
 ```powershell
 Install-Module ISpy
+Import-Module ISpy
 ```
 
-### Prerequisites
+Requires PowerShell 7.6 or newer, or Windows PowerShell 5.1.
 
-- **PowerShell**: 7.6
-- **Windows Powershell**: 5.1
+## Inspect source
 
-### Building from Source
-
-1. Clone this repository
-2. Open a terminal in the project directory
-3. Build the project:
-
-```powershell
-& .\build.ps1
-```
-
-1. Import the module:
-
-```powershell
-Import-Module .\output\ISpy.psd1
-```
-
-## Cmdlets
-
-This module exposes the following cmdlets for assembly analysis and decompilation:
-
-| Cmdlet | Purpose |
-| -------- | --------- |
-| [Expand-Type](docs/en-us/Expand-Type.md) | Decompile specific methods or show type source (interactive) |
-| [Export-DecompiledSource](docs/en-us/Export-DecompiledSource.md) | Export decompiled types to files with namespace organization |
-| [Get-AssemblyInfo](docs/en-us/Get-AssemblyInfo.md) | Assembly metadata and information |
-| [Get-DecompiledSource](docs/en-us/Get-DecompiledSource.md) | Decompile types (returns an object per type) |
-| [Get-Dependency](docs/en-us/Get-Dependency.md) | Assembly dependency mapping |
-| [Get-Type](docs/en-us/Get-Type.md) | List and filter types within assemblies |
-| [New-Decompiler](docs/en-us/New-Decompiler.md) | Create configured `CSharpDecompiler` instances |
-| [New-DecompilerSetting](docs/en-us/New-DecompilerSetting.md) | Creates a configurable `DecompilerSettings` |
-| [New-DecompilerFormattingOption](docs/en-us/New-DecompilerFormattingOption.md) | Creates a configurable `CSharpFormattingOptions` |
-
-## Examples
-
-### Expand just one method (small, focused output)
+Pipe a method group, type, or cmdlet to `Expand-Type`:
 
 ```powershell
 [Math]::Truncate | Expand-Type
-```
-
-### Expand a PowerShell cmdlet
-
-```powershell
 Get-Command Get-ChildItem | Expand-Type
+[System.Management.Automation.PSObject] | Expand-Type
 ```
 
-### Quick Start: list a few types
+To inspect a library file, find a type and expand it:
 
 ```powershell
-Get-Item (Get-Module ISpy).Path | Get-Type
+Get-Type -Path ./Library.dll -NamePattern '*Service' | Expand-Type
+Expand-Type -Path ./Library.dll -TypeName MyLibrary.Service -MethodName Read
 ```
 
-### Find types by name pattern
+Use `-Metadata` to capture an object with source and method details:
 
 ```powershell
-Get-Type -Path (Join-Path $PSHOME 'System.Console.dll') -NamePattern "*Console*" 
+$result = [Math]::Round | Expand-Type -Metadata
+$result.MethodNames
+$result.Source
 ```
 
-### Show assembly metadata
+## Review a library upgrade
+
+Compare public and protected APIs between two versions of the same library:
 
 ```powershell
-Get-AssemblyInfo -Path (Join-Path $PSHOME 'System.Console.dll')
+$changes = Compare-Assembly ./old/Library.dll ./new/Library.dll
+$changes
+$changes.Differences
 ```
 
-### Show external dependencies
+Add `-IncludeSource` for method-body changes and git-style source diffs. Add `-IncludeAll` to inspect private and internal declarations. Generated implementation types are excluded from the default public API view.
+
+For a compatibility assessment, use `Test-AssemblyCompatibility`:
 
 ```powershell
-Get-Item (Get-Module ISpy).Path | Get-Dependency -ExternalOnly
+$report = Test-AssemblyCompatibility ./old/Library.dll ./new/Library.dll -ErrorAction Stop
+$report.Findings
+$report.Findings.Changes
 ```
 
-### Preview one type's decompiled source object
+`HasBreakingChanges` identifies detected breaking changes. `RequiresReview` identifies changes needing closer inspection. Neither result replaces testing your application. Compare assemblies built for the same target framework and keep their required dependencies available.
+
+You can use the report in a dependency-update job:
 
 ```powershell
-Get-DecompiledSource -Path (Join-Path $PSHOME 'System.Console.dll') | Select-Object -First 1
+$report = Test-AssemblyCompatibility ./old/Library.dll ./new/Library.dll -ErrorAction Stop
+$report | ConvertTo-Json -Depth 50 -EnumsAsStrings | Set-Content ./compatibility.json
+if ($report.HasBreakingChanges -or $report.RequiresReview) {
+    throw 'Library update needs review. See compatibility.json.'
+}
 ```
 
-### Change to Default Formatting
+## List assembly details and references
 
 ```powershell
-[System.Console]::Write | Expand-Type -Settings (New-DecompilerSetting)
-# also possible to add this to your $profile
-$PSDefaultParameterValues['Expand-Type:Settings'] = New-DecompilerSetting
+Get-Item ./Library.dll | Get-AssemblyInfo
+Get-Item ./Library.dll | Get-Dependency
+Get-Module ISpy | Get-Type -PublicOnly
 ```
 
-### Custom decompilersettings / formatting
+Assembly commands also accept reflection assemblies, types, binary cmdlets/modules, and ISpy results that identify an assembly file. `Get-Dependency` lists declared references; those dependencies do not need to be installed.
+
+## Save source
 
 ```powershell
-# settings + formatting
+Get-DecompiledSource ./Library.dll -TypeName MyLibrary.Service |
+    Select-Object -ExpandProperty Source |
+    Set-Content ./Service.cs
+
+Export-DecompiledSource ./Library.dll ./source -CreateNamespaceDirectories
+```
+
+## Choose source formatting
+
+```powershell
+# Settings and formatting
 $formatSplat = @{
     # Stroustrup-ish formatting
-    ClassBraceStyle               = 'EndOfLine'
-    IndentationString             = '  '
-    MethodBraceStyle              = 'EndOfLine'
+    ClassBraceStyle              = 'EndOfLine'
+    IndentationString            = '  '
+    MethodBraceStyle             = 'EndOfLine'
     NewLineAferIndexerOpenBracket = 'NewLine'
-    StatementBraceStyle           = 'EndOfLine'
-    ChainedMethodCallWrapping     = 'WrapAlways'
-    InterfaceBraceStyle           = 'EndOfLine'
-    StructBraceStyle              = 'EndOfLine'
-    EnumBraceStyle                = 'EndOfLine'
-    ConstructorBraceStyle         = 'EndOfLine'
+    StatementBraceStyle          = 'EndOfLine'
+    ChainedMethodCallWrapping    = 'WrapAlways'
+    InterfaceBraceStyle          = 'EndOfLine'
+    StructBraceStyle             = 'EndOfLine'
+    EnumBraceStyle               = 'EndOfLine'
+    ConstructorBraceStyle        = 'EndOfLine'
 }
 $options = @{
     FileScopedNamespaces    = $true
     AlwaysUseBraces         = $true
     CSharpFormattingOptions = New-DecompilerFormattingOption @formatSplat
 }
-$Settings = New-DecompilerSetting @options
-[System.Console]::Write | Expand-Type -Settings $Settings
+$settings = New-DecompilerSetting @options
+[System.Console]::Write | Expand-Type -Settings $settings
 ```
 
+Custom settings use standard decompiler formatting instead of the concise `Expand-Type` default. To use the decompiler's defaults without further customization:
 
-see  `docs/en-us/` for more examples.
+```powershell
+[System.Console]::Write | Expand-Type -Settings (New-DecompilerSetting)
 
-## Development
-
-### Project Structure
-
-```text
-ISpy/
-├── src/                    # Source code
-│   ├── Cmdlets/            # PowerShell cmdlet implementations
-│   ├── Models/             # Data transfer objects
-│   └── Utilities/          # Helper classes
-├── tests/                  # Pester test suite
-├── docs/en-us/             # PowerShell help documentation
-├── output/                 # Built module package
-└── build.ps1               # Build script
+# Add this to your profile to use these settings for every Expand-Type call.
+$PSDefaultParameterValues['Expand-Type:Settings'] = New-DecompilerSetting
 ```
+
+For syntax highlighting, optionally pipe source text to `Format-TextMate` from [TextMate](https://github.com/trackd/TextMate).
+
+## Command help
+
+Use `Get-Help <command> -Examples` for workflows or `Get-Help <command> -Full` for parameters.
+
+| Command | Purpose |
+| --- | --- |
+| [Compare-Assembly](docs/en-US/Compare-Assembly.md) | Show API and optional source changes |
+| [Test-AssemblyCompatibility](docs/en-US/Test-AssemblyCompatibility.md) | Assess an update for breaking changes |
+| [Expand-Type](docs/en-US/Expand-Type.md) | Inspect source for types, methods, and commands |
+| [Get-Type](docs/en-US/Get-Type.md) | Find and filter types |
+| [Get-AssemblyInfo](docs/en-US/Get-AssemblyInfo.md) | Show version, framework, and assembly details |
+| [Get-Dependency](docs/en-US/Get-Dependency.md) | List declared assembly references |
+| [Get-DecompiledSource](docs/en-US/Get-DecompiledSource.md) | Return source objects for types |
+| [Export-DecompiledSource](docs/en-US/Export-DecompiledSource.md) | Write C# files to a directory |
+| [New-DecompilerSetting](docs/en-US/New-DecompilerSetting.md) | Choose syntax preferences |
+| [New-DecompilerFormattingOption](docs/en-US/New-DecompilerFormattingOption.md) | Choose indentation, spacing, and layout |
+| [New-Decompiler](docs/en-US/New-Decompiler.md) | Create a reusable decompiler |
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch
-3. Add tests for new functionality
-4. Update documentation as needed
-5. Submit a pull request
+See [CONTRIBUTING.md](CONTRIBUTING.md) for building, testing, and maintaining ISpy.
 
 ## License
 
-This project follows the same license terms as the ISpy project it's based on.  
-
-## Libraries
-
-- [ILSpy](https://github.com/icsharpcode/ILSpy)
-
----
-
-**Note**: This module is designed for legitimate reverse engineering, learning, and analysis purposes. Please respect intellectual property rights and licensing terms when decompiling third-party assemblies.
+[MIT](LICENSE). Decompilation uses [ILSpy](https://github.com/icsharpcode/ILSpy).

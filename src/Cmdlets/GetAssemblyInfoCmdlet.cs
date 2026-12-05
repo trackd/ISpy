@@ -13,6 +13,7 @@ public class GetAssemblyInfoCmdlet : PSCmdlet {
         HelpMessage = "Path to the assembly file to analyze")]
     [ValidateNotNullOrEmpty]
     [Alias("AssemblyPath", "PSPath", "FilePath")]
+    [AssemblyPathTransformation]
     public string? Path { get; set; }
 
     [Parameter(
@@ -57,14 +58,9 @@ public class GetAssemblyInfoCmdlet : PSCmdlet {
             byte[]? pkt = asmName.GetPublicKeyToken();
             publicKeyToken = pkt is null || pkt.Length == 0
                 ? "null"
-                : string.Concat(pkt.Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
+                : HexEncoding.Encode(pkt);
             assemblyFullName = asmName.FullName ?? assemblyFullName;
-            int commaIndex = assemblyFullName.IndexOf(',');
-#if NETSTANDARD2_0
-            assemblySimpleName = commaIndex > 0 ? assemblyFullName.Substring(0, commaIndex) : assemblyFullName;
-#else
-            assemblySimpleName = commaIndex > 0 ? assemblyFullName[..commaIndex] : assemblyFullName;
-#endif
+            assemblySimpleName = asmName.Name ?? assemblySimpleName;
         }
         catch (Exception ex) {
             WriteVerbose($"Could not read AssemblyName for '{resolvedPath}': {ex.Message}");
@@ -75,8 +71,7 @@ public class GetAssemblyInfoCmdlet : PSCmdlet {
             using FileStream stream = File.OpenRead(resolvedPath);
             using var peReader = new PEReader(stream);
             PEHeaders peHeaders = peReader.PEHeaders;
-            if (peHeaders.PEHeader is not null and PEHeader peHeader)
-                hasEntryPoint = peHeader.AddressOfEntryPoint != 0;
+            hasEntryPoint = peHeaders.CorHeader is { EntryPointTokenOrRelativeVirtualAddress: not 0 };
             if (peHeaders.CoffHeader is CoffHeader coffHeader) {
                 // Use CorFlags to determine architecture
                 MetadataReader mdReader = peReader.GetMetadataReader();
@@ -97,7 +92,7 @@ public class GetAssemblyInfoCmdlet : PSCmdlet {
             if (peReader.HasMetadata) {
                 MetadataReader mdReader = peReader.GetMetadataReader();
                 // TargetFramework
-                foreach (CustomAttributeHandle handle in mdReader.GetCustomAttributes(EntityHandle.ModuleDefinition)) {
+                foreach (CustomAttributeHandle handle in mdReader.GetAssemblyDefinition().GetCustomAttributes()) {
                     CustomAttribute attr = mdReader.GetCustomAttribute(handle);
                     EntityHandle ctorHandle = attr.Constructor;
                     string attrTypeName = "";

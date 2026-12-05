@@ -1,7 +1,7 @@
 ---
 external help file: ISpy.dll-Help.xml
 Module Name: ISpy
-online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/
+online version: https://github.com/trackd/ISpy/blob/main/docs/en-US/New-DecompilerFormattingOption.md
 schema: 2.0.0
 ---
 
@@ -9,7 +9,7 @@ schema: 2.0.0
 
 ## SYNOPSIS
 
-Creates a configurable `CSharpFormattingOptions` object for decompiler output formatting.
+Chooses indentation, spacing, braces, and line wrapping for C# source.
 
 ## SYNTAX
 
@@ -19,50 +19,35 @@ New-DecompilerFormattingOption [<CommonParameters>]
 
 ## DESCRIPTION
 
-`New-DecompilerFormattingOption` creates a `CSharpFormattingOptions` instance and dynamically exposes writable formatting properties from ILSpy. Boolean properties are exposed as switches, and non-boolean properties (for example `int`, `string`, and enum-based options) are exposed as typed dynamic parameters.
+Create a formatting profile and pass it to New-DecompilerSetting -CSharpFormattingOptions. Use that settings object with a decompilation command.
 
-The result can be passed to `New-DecompilerSetting` to control emitted C# style.
+Choose indentation text, brace placement, whitespace, and wrapping preferences. Options you omit keep their defaults. For boolean options, use an explicit false value to disable a preference, for example -IndentSwitchBody:$false.
 
 ## EXAMPLES
 
-### Example 1: Create default formatting options
+### Example 1: Choose indentation and braces
 
 ```powershell
-PS C:\> New-DecompilerFormattingOption
+$format = New-DecompilerFormattingOption -IndentationString '  ' -MethodBraceStyle EndOfLine
 ```
 
-Creates default formatting options.
+Creates a profile with two-space indentation and method braces on the same line.
 
-### Example 2: Enable selected formatting switches
+### Example 2: Use the profile
 
 ```powershell
-PS C:\> New-DecompilerFormattingOption -IndentSwitchBody -SpaceBeforeMethodCallParentheses
+$format = New-DecompilerFormattingOption -IndentSwitchBody -SpaceBeforeMethodCallParentheses:$false
+$settings = New-DecompilerSetting -CSharpFormattingOptions $format
+[Math]::Truncate | Expand-Type -Settings $settings
 ```
 
-Creates formatting options with selected style switches enabled.
-
-### Example 2b: Set non-boolean formatting options
-
-```powershell
-PS C:\> New-DecompilerFormattingOption -MinimumBlankLinesBetweenUsingGroups 2 -ClassBraceStyle EndOfLine
-```
-
-Creates formatting options by setting typed dynamic parameters (an `int` and an enum value).
-
-### Example 3: Pipe into decompiler settings creation
-
-```powershell
-PS C:\> $fmt = New-DecompilerFormattingOption -IndentSwitchBody
-PS C:\> New-DecompilerSetting -CSharpFormattingOptions $fmt
-```
-
-Creates decompiler settings that carry the custom formatting options.
+Applies the formatting choices to decompiled source.
 
 ## PARAMETERS
 
 ### -AlignElseInIfStatements
 
-Set CSharpFormattingOptions.AlignElseInIfStatements to $true.
+Align else clauses with their matching if statements.
 
 ```yaml
 Type: SwitchParameter
@@ -73,7 +58,7 @@ Accept pipeline input: False
 
 ### -AlignEmbeddedStatements
 
-Set CSharpFormattingOptions.AlignEmbeddedStatements to $true.
+Align embedded statements.
 
 ```yaml
 Type: SwitchParameter
@@ -84,7 +69,7 @@ Accept pipeline input: False
 
 ### -AlignToFirstIndexerArgument
 
-Set CSharpFormattingOptions.AlignToFirstIndexerArgument to $true.
+Align wrapped indexer arguments with the first argument.
 
 ```yaml
 Type: SwitchParameter
@@ -95,7 +80,7 @@ Accept pipeline input: False
 
 ### -AlignToFirstIndexerDeclarationParameter
 
-Set CSharpFormattingOptions.AlignToFirstIndexerDeclarationParameter to $true.
+Align wrapped indexer parameters with the first parameter.
 
 ```yaml
 Type: SwitchParameter
@@ -106,7 +91,7 @@ Accept pipeline input: False
 
 ### -AlignToFirstMethodCallArgument
 
-Set CSharpFormattingOptions.AlignToFirstMethodCallArgument to $true.
+Align wrapped method-call arguments with the first argument.
 
 ```yaml
 Type: SwitchParameter
@@ -117,7 +102,7 @@ Accept pipeline input: False
 
 ### -AlignToFirstMethodDeclarationParameter
 
-Set CSharpFormattingOptions.AlignToFirstMethodDeclarationParameter to $true.
+Align wrapped method parameters with the first parameter.
 
 ```yaml
 Type: SwitchParameter
@@ -128,7 +113,7 @@ Accept pipeline input: False
 
 ### -AlignToMemberReferenceDot
 
-Set CSharpFormattingOptions.AlignToMemberReferenceDot to $true.
+Align wrapped member access at the dot.
 
 ```yaml
 Type: SwitchParameter
@@ -139,7 +124,7 @@ Accept pipeline input: False
 
 ### -AllowEventAddBlockInline
 
-Set CSharpFormattingOptions.AllowEventAddBlockInline to $true.
+Allow short event add accessors on one line.
 
 ```yaml
 Type: SwitchParameter
@@ -150,7 +135,7 @@ Accept pipeline input: False
 
 ### -AllowEventRemoveBlockInline
 
-Set CSharpFormattingOptions.AllowEventRemoveBlockInline to $true.
+Allow short event remove accessors on one line.
 
 ```yaml
 Type: SwitchParameter
@@ -161,7 +146,7 @@ Accept pipeline input: False
 
 ### -AllowIfBlockInline
 
-Set CSharpFormattingOptions.AllowIfBlockInline to $true.
+Allow short if blocks on one line.
 
 ```yaml
 Type: SwitchParameter
@@ -172,7 +157,7 @@ Accept pipeline input: False
 
 ### -AllowOneLinedArrayInitialziers
 
-Set CSharpFormattingOptions.AllowOneLinedArrayInitialziers to $true.
+Allow array initializers on one line.
 
 ```yaml
 Type: SwitchParameter
@@ -183,224 +168,223 @@ Accept pipeline input: False
 
 ### -AnonymousMethodBraceStyle
 
-Set CSharpFormattingOptions.AnonymousMethodBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for anonymous methods.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -ArrayInitializerBraceStyle
 
-Set CSharpFormattingOptions.ArrayInitializerBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for array initializers.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -ArrayInitializerWrapping
 
-Set CSharpFormattingOptions.ArrayInitializerWrapping (Wrapping).  
-Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong.
+Choose when array initializers wrap onto multiple lines.
 
 ```yaml
 Type: Wrapping
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong
 ```
 
 ### -AutoPropertyFormatting
 
-Set CSharpFormattingOptions.AutoPropertyFormatting (PropertyFormatting).  
-Accepted values: SingleLine, MultipleLines.
+Choose single-line or multiline formatting for auto-properties.
 
 ```yaml
 Type: PropertyFormatting
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: SingleLine, MultipleLines
 ```
 
 ### -CatchNewLinePlacement
 
-Set CSharpFormattingOptions.CatchNewLinePlacement (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose whether catch starts on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -ChainedMethodCallWrapping
 
-Set CSharpFormattingOptions.ChainedMethodCallWrapping (Wrapping).  
-Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong.
+Choose when chained method calls wrap onto multiple lines.
 
 ```yaml
 Type: Wrapping
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong
 ```
 
 ### -ClassBraceStyle
 
-Set CSharpFormattingOptions.ClassBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for classes.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -ConstructorBraceStyle
 
-Set CSharpFormattingOptions.ConstructorBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for constructors.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -DestructorBraceStyle
 
-Set CSharpFormattingOptions.DestructorBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for destructors.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -ElseIfNewLinePlacement
 
-Set CSharpFormattingOptions.ElseIfNewLinePlacement (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose whether elseif starts on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -ElseNewLinePlacement
 
-Set CSharpFormattingOptions.ElseNewLinePlacement (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose whether else starts on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -EmbeddedStatementPlacement
 
-Set CSharpFormattingOptions.EmbeddedStatementPlacement (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose whether embedded statements stay on the same line or move to the next line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -EmptyLineFormatting
 
-Set CSharpFormattingOptions.EmptyLineFormatting (EmptyLineFormatting).  
-Accepted values: DoNotChange, Indent, DoNotIndent.
+Choose how whitespace is written on empty lines.
 
 ```yaml
 Type: EmptyLineFormatting
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotChange, Indent, DoNotIndent
 ```
 
 ### -EnumBraceStyle
 
-Set CSharpFormattingOptions.EnumBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for enums.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -EventAddBraceStyle
 
-Set CSharpFormattingOptions.EventAddBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for event add accessors.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -EventBraceStyle
 
-Set CSharpFormattingOptions.EventBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for events.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -EventRemoveBraceStyle
 
-Set CSharpFormattingOptions.EventRemoveBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for event remove accessors.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -FinallyNewLinePlacement
 
-Set CSharpFormattingOptions.FinallyNewLinePlacement (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose whether finally starts on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -IndentationString
 
-Set CSharpFormattingOptions.IndentationString (String).  
-Provide a string value.
+The text used for one indentation level, for example two spaces or a tab.
 
 ```yaml
 Type: String
@@ -411,7 +395,7 @@ Accept pipeline input: False
 
 ### -IndentBlocks
 
-Set CSharpFormattingOptions.IndentBlocks to $true.
+Indent blocks.
 
 ```yaml
 Type: SwitchParameter
@@ -422,7 +406,7 @@ Accept pipeline input: False
 
 ### -IndentBlocksInsideExpressions
 
-Set CSharpFormattingOptions.IndentBlocksInsideExpressions to $true.
+Indent blocks inside expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -433,7 +417,7 @@ Accept pipeline input: False
 
 ### -IndentBreakStatements
 
-Set CSharpFormattingOptions.IndentBreakStatements to $true.
+Indent break statements.
 
 ```yaml
 Type: SwitchParameter
@@ -444,7 +428,7 @@ Accept pipeline input: False
 
 ### -IndentCaseBody
 
-Set CSharpFormattingOptions.IndentCaseBody to $true.
+Indent case bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -455,7 +439,7 @@ Accept pipeline input: False
 
 ### -IndentClassBody
 
-Set CSharpFormattingOptions.IndentClassBody to $true.
+Indent class bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -466,7 +450,7 @@ Accept pipeline input: False
 
 ### -IndentEnumBody
 
-Set CSharpFormattingOptions.IndentEnumBody to $true.
+Indent enum bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -477,7 +461,7 @@ Accept pipeline input: False
 
 ### -IndentEventBody
 
-Set CSharpFormattingOptions.IndentEventBody to $true.
+Indent event bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -488,7 +472,7 @@ Accept pipeline input: False
 
 ### -IndentInterfaceBody
 
-Set CSharpFormattingOptions.IndentInterfaceBody to $true.
+Indent interface bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -499,7 +483,7 @@ Accept pipeline input: False
 
 ### -IndentMethodBody
 
-Set CSharpFormattingOptions.IndentMethodBody to $true.
+Indent method bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -510,7 +494,7 @@ Accept pipeline input: False
 
 ### -IndentNamespaceBody
 
-Set CSharpFormattingOptions.IndentNamespaceBody to $true.
+Indent namespace bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -521,7 +505,7 @@ Accept pipeline input: False
 
 ### -IndentPreprocessorDirectives
 
-Set CSharpFormattingOptions.IndentPreprocessorDirectives to $true.
+Indent preprocessor directives.
 
 ```yaml
 Type: SwitchParameter
@@ -532,7 +516,7 @@ Accept pipeline input: False
 
 ### -IndentPropertyBody
 
-Set CSharpFormattingOptions.IndentPropertyBody to $true.
+Indent property bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -543,7 +527,7 @@ Accept pipeline input: False
 
 ### -IndentStructBody
 
-Set CSharpFormattingOptions.IndentStructBody to $true.
+Indent struct bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -554,7 +538,7 @@ Accept pipeline input: False
 
 ### -IndentSwitchBody
 
-Set CSharpFormattingOptions.IndentSwitchBody to $true.
+Indent switch bodies.
 
 ```yaml
 Type: SwitchParameter
@@ -565,67 +549,67 @@ Accept pipeline input: False
 
 ### -IndexerArgumentWrapping
 
-Set CSharpFormattingOptions.IndexerArgumentWrapping (Wrapping).  
-Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong.
+Choose when indexer arguments wrap onto multiple lines.
 
 ```yaml
 Type: Wrapping
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong
 ```
 
 ### -IndexerClosingBracketOnNewLine
 
-Set CSharpFormattingOptions.IndexerClosingBracketOnNewLine (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Place the closing delimiter of indexers on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -IndexerDeclarationClosingBracketOnNewLine
 
-Set CSharpFormattingOptions.IndexerDeclarationClosingBracketOnNewLine (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Place the closing delimiter of indexer declarations on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -IndexerDeclarationParameterWrapping
 
-Set CSharpFormattingOptions.IndexerDeclarationParameterWrapping (Wrapping).  
-Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong.
+Choose when indexer parameters wrap onto multiple lines.
 
 ```yaml
 Type: Wrapping
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong
 ```
 
 ### -InterfaceBraceStyle
 
-Set CSharpFormattingOptions.InterfaceBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for interfaces.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -IsBuiltIn
 
-Set CSharpFormattingOptions.IsBuiltIn to $true.
+Mark the formatting profile as built-in. Does not select a source layout.
 
 ```yaml
 Type: SwitchParameter
@@ -636,7 +620,7 @@ Accept pipeline input: False
 
 ### -KeepCommentsAtFirstColumn
 
-Set CSharpFormattingOptions.KeepCommentsAtFirstColumn to $true.
+Keep comments that start in the first column at that column.
 
 ```yaml
 Type: SwitchParameter
@@ -647,68 +631,67 @@ Accept pipeline input: False
 
 ### -MethodBraceStyle
 
-Set CSharpFormattingOptions.MethodBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for methods.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -MethodCallArgumentWrapping
 
-Set CSharpFormattingOptions.MethodCallArgumentWrapping (Wrapping).  
-Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong.
+Choose when method-call arguments wrap onto multiple lines.
 
 ```yaml
 Type: Wrapping
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong
 ```
 
 ### -MethodCallClosingParenthesesOnNewLine
 
-Set CSharpFormattingOptions.MethodCallClosingParenthesesOnNewLine (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Place the closing delimiter of method calls on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -MethodDeclarationClosingParenthesesOnNewLine
 
-Set CSharpFormattingOptions.MethodDeclarationClosingParenthesesOnNewLine (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Place the closing delimiter of method declarations on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -MethodDeclarationParameterWrapping
 
-Set CSharpFormattingOptions.MethodDeclarationParameterWrapping (Wrapping).  
-Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong.
+Choose when method parameters wrap onto multiple lines.
 
 ```yaml
 Type: Wrapping
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotWrap, WrapAlways, WrapIfTooLong
 ```
 
 ### -MinimumBlankLinesAfterUsings
 
-Set CSharpFormattingOptions.MinimumBlankLinesAfterUsings (Int32).  
-Provide a numeric value.
+The minimum number of blank lines after using directives.
 
 ```yaml
 Type: Int32
@@ -719,8 +702,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesAroundRegion
 
-Set CSharpFormattingOptions.MinimumBlankLinesAroundRegion (Int32).  
-Provide a numeric value.
+The minimum number of blank lines around region.
 
 ```yaml
 Type: Int32
@@ -731,8 +713,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesBeforeFirstDeclaration
 
-Set CSharpFormattingOptions.MinimumBlankLinesBeforeFirstDeclaration (Int32).  
-Provide a numeric value.
+The minimum number of blank lines before first declaration.
 
 ```yaml
 Type: Int32
@@ -743,8 +724,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesBeforeUsings
 
-Set CSharpFormattingOptions.MinimumBlankLinesBeforeUsings (Int32).  
-Provide a numeric value.
+The minimum number of blank lines before using directives.
 
 ```yaml
 Type: Int32
@@ -755,8 +735,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesBetweenEventFields
 
-Set CSharpFormattingOptions.MinimumBlankLinesBetweenEventFields (Int32).  
-Provide a numeric value.
+The minimum number of blank lines between event fields.
 
 ```yaml
 Type: Int32
@@ -767,8 +746,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesBetweenFields
 
-Set CSharpFormattingOptions.MinimumBlankLinesBetweenFields (Int32).  
-Provide a numeric value.
+The minimum number of blank lines between fields.
 
 ```yaml
 Type: Int32
@@ -779,8 +757,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesBetweenMembers
 
-Set CSharpFormattingOptions.MinimumBlankLinesBetweenMembers (Int32).  
-Provide a numeric value.
+The minimum number of blank lines between members.
 
 ```yaml
 Type: Int32
@@ -791,8 +768,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesBetweenTypes
 
-Set CSharpFormattingOptions.MinimumBlankLinesBetweenTypes (Int32).  
-Provide a numeric value.
+The minimum number of blank lines between types.
 
 ```yaml
 Type: Int32
@@ -803,8 +779,7 @@ Accept pipeline input: False
 
 ### -MinimumBlankLinesInsideRegion
 
-Set CSharpFormattingOptions.MinimumBlankLinesInsideRegion (Int32).  
-Provide a numeric value.
+The minimum number of blank lines inside region.
 
 ```yaml
 Type: Int32
@@ -815,8 +790,7 @@ Accept pipeline input: False
 
 ### -Name
 
-Set CSharpFormattingOptions.Name (String).  
-Provide a string value.
+A label for the formatting profile. Does not change the source layout.
 
 ```yaml
 Type: String
@@ -827,139 +801,139 @@ Accept pipeline input: False
 
 ### -NamespaceBraceStyle
 
-Set CSharpFormattingOptions.NamespaceBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for namespaces.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -NewLineAferIndexerDeclarationOpenBracket
 
-Set CSharpFormattingOptions.NewLineAferIndexerDeclarationOpenBracket (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose line breaks after indexer declaration open bracket.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -NewLineAferIndexerOpenBracket
 
-Set CSharpFormattingOptions.NewLineAferIndexerOpenBracket (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose line breaks after indexer open bracket.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -NewLineAferMethodCallOpenParentheses
 
-Set CSharpFormattingOptions.NewLineAferMethodCallOpenParentheses (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose line breaks after method call open parentheses.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -NewLineAferMethodDeclarationOpenParentheses
 
-Set CSharpFormattingOptions.NewLineAferMethodDeclarationOpenParentheses (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose line breaks after method declaration open parentheses.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -NewLineAfterConstructorInitializerColon
 
-Set CSharpFormattingOptions.NewLineAfterConstructorInitializerColon (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose line breaks after constructor initializer colon.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -NewLineBeforeConstructorInitializerColon
 
-Set CSharpFormattingOptions.NewLineBeforeConstructorInitializerColon (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose line breaks before constructor initializer colon.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -NewLineBeforeNewQueryClause
 
-Set CSharpFormattingOptions.NewLineBeforeNewQueryClause (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose line breaks before new query clause.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ### -PropertyBraceStyle
 
-Set CSharpFormattingOptions.PropertyBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for properties.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -PropertyGetBraceStyle
 
-Set CSharpFormattingOptions.PropertyGetBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for property getters.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -PropertySetBraceStyle
 
-Set CSharpFormattingOptions.PropertySetBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for property setters.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -RemoveEndOfLineWhiteSpace
 
-Set CSharpFormattingOptions.RemoveEndOfLineWhiteSpace to $true.
+Remove trailing whitespace from lines.
 
 ```yaml
 Type: SwitchParameter
@@ -970,43 +944,43 @@ Accept pipeline input: False
 
 ### -SimpleGetBlockFormatting
 
-Set CSharpFormattingOptions.SimpleGetBlockFormatting (PropertyFormatting).  
-Accepted values: SingleLine, MultipleLines.
+Choose single-line or multiline formatting for simple getters.
 
 ```yaml
 Type: PropertyFormatting
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: SingleLine, MultipleLines
 ```
 
 ### -SimplePropertyFormatting
 
-Set CSharpFormattingOptions.SimplePropertyFormatting (PropertyFormatting).  
-Accepted values: SingleLine, MultipleLines.
+Choose single-line or multiline formatting for simple properties.
 
 ```yaml
 Type: PropertyFormatting
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: SingleLine, MultipleLines
 ```
 
 ### -SimpleSetBlockFormatting
 
-Set CSharpFormattingOptions.SimpleSetBlockFormatting (PropertyFormatting).  
-Accepted values: SingleLine, MultipleLines.
+Choose single-line or multiline formatting for simple setters.
 
 ```yaml
 Type: PropertyFormatting
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: SingleLine, MultipleLines
 ```
 
 ### -SpaceAfterBracketComma
 
-Set CSharpFormattingOptions.SpaceAfterBracketComma to $true.
+Add a space after commas inside brackets.
 
 ```yaml
 Type: SwitchParameter
@@ -1017,7 +991,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterConditionalOperatorCondition
 
-Set CSharpFormattingOptions.SpaceAfterConditionalOperatorCondition to $true.
+Add a space after the ? in conditional expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1028,7 +1002,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterConditionalOperatorSeparator
 
-Set CSharpFormattingOptions.SpaceAfterConditionalOperatorSeparator to $true.
+Add a space after the : in conditional expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1039,7 +1013,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterConstructorDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceAfterConstructorDeclarationParameterComma to $true.
+Add a space after commas in constructor parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1050,7 +1024,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterDelegateDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceAfterDelegateDeclarationParameterComma to $true.
+Add a space after commas in delegate parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1061,7 +1035,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterFieldDeclarationComma
 
-Set CSharpFormattingOptions.SpaceAfterFieldDeclarationComma to $true.
+Add a space after commas in field declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1072,7 +1046,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterForSemicolon
 
-Set CSharpFormattingOptions.SpaceAfterForSemicolon to $true.
+Add a space after semicolons in for statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1083,7 +1057,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterIndexerDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceAfterIndexerDeclarationParameterComma to $true.
+Add a space after commas in indexer parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1094,7 +1068,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterLocalVariableDeclarationComma
 
-Set CSharpFormattingOptions.SpaceAfterLocalVariableDeclarationComma to $true.
+Add a space after commas in local variable declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1105,7 +1079,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterMethodCallParameterComma
 
-Set CSharpFormattingOptions.SpaceAfterMethodCallParameterComma to $true.
+Add a space after commas in method calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1116,7 +1090,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterMethodDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceAfterMethodDeclarationParameterComma to $true.
+Add a space after commas in method parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1127,7 +1101,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterNewParameterComma
 
-Set CSharpFormattingOptions.SpaceAfterNewParameterComma to $true.
+Add a space after commas in constructor calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1138,7 +1112,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterTypecast
 
-Set CSharpFormattingOptions.SpaceAfterTypecast to $true.
+Add a space after casts.
 
 ```yaml
 Type: SwitchParameter
@@ -1149,7 +1123,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterUnsafeAddressOfOperator
 
-Set CSharpFormattingOptions.SpaceAfterUnsafeAddressOfOperator to $true.
+Add a space after the unsafe address-of operator &.
 
 ```yaml
 Type: SwitchParameter
@@ -1160,7 +1134,7 @@ Accept pipeline input: False
 
 ### -SpaceAfterUnsafeAsteriskOfOperator
 
-Set CSharpFormattingOptions.SpaceAfterUnsafeAsteriskOfOperator to $true.
+Add a space after the unsafe pointer operator *.
 
 ```yaml
 Type: SwitchParameter
@@ -1171,7 +1145,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundAdditiveOperator
 
-Set CSharpFormattingOptions.SpaceAroundAdditiveOperator to $true.
+Add a space around additive operators such as + and -.
 
 ```yaml
 Type: SwitchParameter
@@ -1182,7 +1156,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundAssignment
 
-Set CSharpFormattingOptions.SpaceAroundAssignment to $true.
+Add a space around assignment operators.
 
 ```yaml
 Type: SwitchParameter
@@ -1193,7 +1167,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundBitwiseOperator
 
-Set CSharpFormattingOptions.SpaceAroundBitwiseOperator to $true.
+Add a space around bitwise operators.
 
 ```yaml
 Type: SwitchParameter
@@ -1204,7 +1178,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundEqualityOperator
 
-Set CSharpFormattingOptions.SpaceAroundEqualityOperator to $true.
+Add a space around equality operators.
 
 ```yaml
 Type: SwitchParameter
@@ -1215,7 +1189,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundLogicalOperator
 
-Set CSharpFormattingOptions.SpaceAroundLogicalOperator to $true.
+Add a space around logical operators.
 
 ```yaml
 Type: SwitchParameter
@@ -1226,7 +1200,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundMultiplicativeOperator
 
-Set CSharpFormattingOptions.SpaceAroundMultiplicativeOperator to $true.
+Add a space around multiplication, division, and remainder operators.
 
 ```yaml
 Type: SwitchParameter
@@ -1237,7 +1211,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundNullCoalescingOperator
 
-Set CSharpFormattingOptions.SpaceAroundNullCoalescingOperator to $true.
+Add a space around the null-coalescing operator ??.
 
 ```yaml
 Type: SwitchParameter
@@ -1248,7 +1222,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundRelationalOperator
 
-Set CSharpFormattingOptions.SpaceAroundRelationalOperator to $true.
+Add a space around relational operators.
 
 ```yaml
 Type: SwitchParameter
@@ -1259,7 +1233,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundShiftOperator
 
-Set CSharpFormattingOptions.SpaceAroundShiftOperator to $true.
+Add a space around shift operators.
 
 ```yaml
 Type: SwitchParameter
@@ -1270,7 +1244,7 @@ Accept pipeline input: False
 
 ### -SpaceAroundUnsafeArrowOperator
 
-Set CSharpFormattingOptions.SpaceAroundUnsafeArrowOperator to $true.
+Add a space around the unsafe member-access operator ->.
 
 ```yaml
 Type: SwitchParameter
@@ -1281,7 +1255,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeAnonymousMethodParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeAnonymousMethodParentheses to $true.
+Add a space before the parentheses of anonymous methods.
 
 ```yaml
 Type: SwitchParameter
@@ -1292,7 +1266,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeArrayDeclarationBrackets
 
-Set CSharpFormattingOptions.SpaceBeforeArrayDeclarationBrackets to $true.
+Add a space before array-declaration brackets.
 
 ```yaml
 Type: SwitchParameter
@@ -1303,7 +1277,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeBracketComma
 
-Set CSharpFormattingOptions.SpaceBeforeBracketComma to $true.
+Add a space before commas inside brackets.
 
 ```yaml
 Type: SwitchParameter
@@ -1314,7 +1288,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeCatchParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeCatchParentheses to $true.
+Add a space before the parentheses of catch clauses.
 
 ```yaml
 Type: SwitchParameter
@@ -1325,7 +1299,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeConditionalOperatorCondition
 
-Set CSharpFormattingOptions.SpaceBeforeConditionalOperatorCondition to $true.
+Add a space before the ? in conditional expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1336,7 +1310,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeConditionalOperatorSeparator
 
-Set CSharpFormattingOptions.SpaceBeforeConditionalOperatorSeparator to $true.
+Add a space before the : in conditional expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1347,7 +1321,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeConstructorDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceBeforeConstructorDeclarationParameterComma to $true.
+Add a space before commas in constructor parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1358,7 +1332,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeConstructorDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeConstructorDeclarationParentheses to $true.
+Add a space before the parentheses of constructor declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1369,7 +1343,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeDelegateDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceBeforeDelegateDeclarationParameterComma to $true.
+Add a space before commas in delegate parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1380,7 +1354,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeDelegateDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeDelegateDeclarationParentheses to $true.
+Add a space before the parentheses of delegate declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1391,7 +1365,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeFieldDeclarationComma
 
-Set CSharpFormattingOptions.SpaceBeforeFieldDeclarationComma to $true.
+Add a space before commas in field declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1402,7 +1376,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeForeachParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeForeachParentheses to $true.
+Add a space before the parentheses of foreach statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1413,7 +1387,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeForParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeForParentheses to $true.
+Add a space before the parentheses of for statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1424,7 +1398,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeForSemicolon
 
-Set CSharpFormattingOptions.SpaceBeforeForSemicolon to $true.
+Add a space before semicolons in for statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1435,7 +1409,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeIfParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeIfParentheses to $true.
+Add a space before the parentheses of if statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1446,7 +1420,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeIndexerDeclarationBracket
 
-Set CSharpFormattingOptions.SpaceBeforeIndexerDeclarationBracket to $true.
+Add a space before indexer-declaration brackets.
 
 ```yaml
 Type: SwitchParameter
@@ -1457,7 +1431,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeIndexerDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceBeforeIndexerDeclarationParameterComma to $true.
+Add a space before commas in indexer parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1468,7 +1442,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeLocalVariableDeclarationComma
 
-Set CSharpFormattingOptions.SpaceBeforeLocalVariableDeclarationComma to $true.
+Add a space before commas in local variable declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1479,7 +1453,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeLockParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeLockParentheses to $true.
+Add a space before the parentheses of lock statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1490,7 +1464,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeMethodCallParameterComma
 
-Set CSharpFormattingOptions.SpaceBeforeMethodCallParameterComma to $true.
+Add a space before commas in method calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1501,7 +1475,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeMethodCallParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeMethodCallParentheses to $true.
+Add a space before the parentheses of method calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1512,7 +1486,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeMethodDeclarationParameterComma
 
-Set CSharpFormattingOptions.SpaceBeforeMethodDeclarationParameterComma to $true.
+Add a space before commas in method parameter lists.
 
 ```yaml
 Type: SwitchParameter
@@ -1523,7 +1497,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeMethodDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeMethodDeclarationParentheses to $true.
+Add a space before the parentheses of method declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1534,7 +1508,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeNewParameterComma
 
-Set CSharpFormattingOptions.SpaceBeforeNewParameterComma to $true.
+Add a space before commas in constructor calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1545,7 +1519,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeNewParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeNewParentheses to $true.
+Add a space before the parentheses of constructor calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1556,7 +1530,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeSemicolon
 
-Set CSharpFormattingOptions.SpaceBeforeSemicolon to $true.
+Add a space before statement semicolons.
 
 ```yaml
 Type: SwitchParameter
@@ -1567,7 +1541,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeSizeOfParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeSizeOfParentheses to $true.
+Add a space before the parentheses of sizeof expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1578,7 +1552,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeSwitchParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeSwitchParentheses to $true.
+Add a space before the parentheses of switch statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1589,7 +1563,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeTypeOfParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeTypeOfParentheses to $true.
+Add a space before the parentheses of typeof expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1600,7 +1574,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeUsingParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeUsingParentheses to $true.
+Add a space before the parentheses of using statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1611,7 +1585,7 @@ Accept pipeline input: False
 
 ### -SpaceBeforeWhileParentheses
 
-Set CSharpFormattingOptions.SpaceBeforeWhileParentheses to $true.
+Add a space before the parentheses of while statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1622,7 +1596,7 @@ Accept pipeline input: False
 
 ### -SpaceBetweenEmptyConstructorDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceBetweenEmptyConstructorDeclarationParentheses to $true.
+Add a space inside empty parentheses in constructor declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1633,7 +1607,7 @@ Accept pipeline input: False
 
 ### -SpaceBetweenEmptyDelegateDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceBetweenEmptyDelegateDeclarationParentheses to $true.
+Add a space inside empty parentheses in delegate declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1644,7 +1618,7 @@ Accept pipeline input: False
 
 ### -SpaceBetweenEmptyMethodCallParentheses
 
-Set CSharpFormattingOptions.SpaceBetweenEmptyMethodCallParentheses to $true.
+Add a space inside empty parentheses in method calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1655,7 +1629,7 @@ Accept pipeline input: False
 
 ### -SpaceBetweenEmptyMethodDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceBetweenEmptyMethodDeclarationParentheses to $true.
+Add a space inside empty parentheses in method declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1666,7 +1640,7 @@ Accept pipeline input: False
 
 ### -SpaceBetweenParameterAttributeSections
 
-Set CSharpFormattingOptions.SpaceBetweenParameterAttributeSections to $true.
+Add a space between attribute sections on parameters.
 
 ```yaml
 Type: SwitchParameter
@@ -1677,7 +1651,7 @@ Accept pipeline input: False
 
 ### -SpaceInNamedArgumentAfterDoubleColon
 
-Set CSharpFormattingOptions.SpaceInNamedArgumentAfterDoubleColon to $true.
+Add a space after the named-argument separator.
 
 ```yaml
 Type: SwitchParameter
@@ -1688,7 +1662,7 @@ Accept pipeline input: False
 
 ### -SpacesBeforeBrackets
 
-Set CSharpFormattingOptions.SpacesBeforeBrackets to $true.
+Add a space before brackets.
 
 ```yaml
 Type: SwitchParameter
@@ -1699,7 +1673,7 @@ Accept pipeline input: False
 
 ### -SpacesBetweenEmptyNewParentheses
 
-Set CSharpFormattingOptions.SpacesBetweenEmptyNewParentheses to $true.
+Add a space inside empty parentheses in constructor calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1710,7 +1684,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinBrackets
 
-Set CSharpFormattingOptions.SpacesWithinBrackets to $true.
+Add spaces inside brackets.
 
 ```yaml
 Type: SwitchParameter
@@ -1721,7 +1695,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinCastParentheses
 
-Set CSharpFormattingOptions.SpacesWithinCastParentheses to $true.
+Add spaces inside the parentheses of cast expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1732,7 +1706,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinCatchParentheses
 
-Set CSharpFormattingOptions.SpacesWithinCatchParentheses to $true.
+Add spaces inside the parentheses of catch clauses.
 
 ```yaml
 Type: SwitchParameter
@@ -1743,7 +1717,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinCheckedExpressionParantheses
 
-Set CSharpFormattingOptions.SpacesWithinCheckedExpressionParantheses to $true.
+Add spaces inside the parentheses of checked expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1754,7 +1728,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinForeachParentheses
 
-Set CSharpFormattingOptions.SpacesWithinForeachParentheses to $true.
+Add spaces inside the parentheses of foreach statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1765,7 +1739,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinForParentheses
 
-Set CSharpFormattingOptions.SpacesWithinForParentheses to $true.
+Add spaces inside the parentheses of for statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1776,7 +1750,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinIfParentheses
 
-Set CSharpFormattingOptions.SpacesWithinIfParentheses to $true.
+Add spaces inside the parentheses of if statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1787,7 +1761,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinLockParentheses
 
-Set CSharpFormattingOptions.SpacesWithinLockParentheses to $true.
+Add spaces inside the parentheses of lock statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1798,7 +1772,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinNewParentheses
 
-Set CSharpFormattingOptions.SpacesWithinNewParentheses to $true.
+Add spaces inside the parentheses of constructor calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1809,7 +1783,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinParentheses
 
-Set CSharpFormattingOptions.SpacesWithinParentheses to $true.
+Add spaces inside parentheses.
 
 ```yaml
 Type: SwitchParameter
@@ -1820,7 +1794,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinSizeOfParentheses
 
-Set CSharpFormattingOptions.SpacesWithinSizeOfParentheses to $true.
+Add spaces inside the parentheses of sizeof expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1831,7 +1805,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinSwitchParentheses
 
-Set CSharpFormattingOptions.SpacesWithinSwitchParentheses to $true.
+Add spaces inside the parentheses of switch statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1842,7 +1816,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinTypeOfParentheses
 
-Set CSharpFormattingOptions.SpacesWithinTypeOfParentheses to $true.
+Add spaces inside the parentheses of typeof expressions.
 
 ```yaml
 Type: SwitchParameter
@@ -1853,7 +1827,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinUsingParentheses
 
-Set CSharpFormattingOptions.SpacesWithinUsingParentheses to $true.
+Add spaces inside the parentheses of using statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1864,7 +1838,7 @@ Accept pipeline input: False
 
 ### -SpacesWithinWhileParentheses
 
-Set CSharpFormattingOptions.SpacesWithinWhileParentheses to $true.
+Add spaces inside the parentheses of while statements.
 
 ```yaml
 Type: SwitchParameter
@@ -1875,7 +1849,7 @@ Accept pipeline input: False
 
 ### -SpaceWithinAnonymousMethodParentheses
 
-Set CSharpFormattingOptions.SpaceWithinAnonymousMethodParentheses to $true.
+Add spaces inside the parentheses of anonymous methods.
 
 ```yaml
 Type: SwitchParameter
@@ -1886,7 +1860,7 @@ Accept pipeline input: False
 
 ### -SpaceWithinConstructorDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceWithinConstructorDeclarationParentheses to $true.
+Add spaces inside the parentheses of constructor declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1897,7 +1871,7 @@ Accept pipeline input: False
 
 ### -SpaceWithinDelegateDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceWithinDelegateDeclarationParentheses to $true.
+Add spaces inside the parentheses of delegate declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1908,7 +1882,7 @@ Accept pipeline input: False
 
 ### -SpaceWithinIndexerDeclarationBracket
 
-Set CSharpFormattingOptions.SpaceWithinIndexerDeclarationBracket to $true.
+Add spaces inside indexer-declaration brackets.
 
 ```yaml
 Type: SwitchParameter
@@ -1919,7 +1893,7 @@ Accept pipeline input: False
 
 ### -SpaceWithinMethodCallParentheses
 
-Set CSharpFormattingOptions.SpaceWithinMethodCallParentheses to $true.
+Add spaces inside the parentheses of method calls.
 
 ```yaml
 Type: SwitchParameter
@@ -1930,7 +1904,7 @@ Accept pipeline input: False
 
 ### -SpaceWithinMethodDeclarationParentheses
 
-Set CSharpFormattingOptions.SpaceWithinMethodDeclarationParentheses to $true.
+Add spaces inside the parentheses of method declarations.
 
 ```yaml
 Type: SwitchParameter
@@ -1941,50 +1915,50 @@ Accept pipeline input: False
 
 ### -StatementBraceStyle
 
-Set CSharpFormattingOptions.StatementBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for statements.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -StructBraceStyle
 
-Set CSharpFormattingOptions.StructBraceStyle (BraceStyle).  
-Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle.
+Choose opening-brace placement for structs.
 
 ```yaml
 Type: BraceStyle
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: EndOfLine, EndOfLineWithoutSpace, NextLine, NextLineShifted, NextLineShifted2, BannerStyle
 ```
 
 ### -UsingPlacement
 
-Set CSharpFormattingOptions.UsingPlacement (UsingPlacement).  
-Accepted values: TopOfFile, InsideNamespace.
+Place using directives at the top of the file or inside the namespace.
 
 ```yaml
 Type: UsingPlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: TopOfFile, InsideNamespace
 ```
 
 ### -WhileNewLinePlacement
 
-Set CSharpFormattingOptions.WhileNewLinePlacement (NewLinePlacement).  
-Accepted values: DoNotCare, NewLine, SameLine.
+Choose whether while starts on a new line.
 
 ```yaml
 Type: NewLinePlacement
 Required: False
 Position: Named
 Accept pipeline input: False
+Accepted values: DoNotCare, NewLine, SameLine
 ```
 
 ## INPUTS
@@ -1993,15 +1967,9 @@ None.
 
 ## OUTPUTS
 
-### ICSharpCode.Decompiler.CSharp.OutputVisitor.CSharpFormattingOptions
-
-Returns a configured formatting options object.
-
-## NOTES
-
-- Parameter availability can change with ILSpy versions as formatting properties evolve.
+ICSharpCode.Decompiler.CSharp.OutputVisitor.CSharpFormattingOptions. Pass the object to New-DecompilerSetting -CSharpFormattingOptions.
 
 ## RELATED LINKS
 
 [New-DecompilerSetting](New-DecompilerSetting.md)
-[New-Decompiler](New-Decompiler.md)
+[Expand-Type](Expand-Type.md)

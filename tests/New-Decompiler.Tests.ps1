@@ -7,6 +7,18 @@ BeforeAll {
 }
 
 Describe 'New-Decompiler cmdlet' {
+    It 'Preserves caller settings when creating or expanding with a decompiler' {
+        $settings = [ICSharpCode.Decompiler.DecompilerSettings]::new()
+        $settings.LoadInMemory = $false
+        $settings.ShowXmlDocumentation = $false
+        $decompiler = New-Decompiler -Path $Script:TestAssembly -DecompilerSettings $settings -ErrorAction Stop
+        $settings.LoadInMemory | Should -BeFalse
+        [object]::ReferenceEquals($settings, $decompiler.Settings) | Should -BeFalse
+        $source = [Math]::Truncate | Expand-Type -Settings $settings -IncludeXml -ErrorAction Stop
+        $source | Should -Not -BeNullOrEmpty
+        $settings.LoadInMemory | Should -BeFalse
+        $settings.ShowXmlDocumentation | Should -BeFalse
+    }
 	It 'New-Decompiler_GivenPath_ReturnsDecompilerInstance' {
 		$decompiler = New-Decompiler -Path $Script:TestAssembly
 

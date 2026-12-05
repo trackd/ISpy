@@ -336,6 +336,8 @@ FodyWeavers.xsd
 *.sln.iml
 
 # Module output directory
+.tools/
+artifacts/
 output/**
 bin/*
 bin
@@ -343,6 +345,7 @@ obj/
 obj/*
 
 # Test results and reports
+tests/TestOutput/
 test-reports/
 test-reports/*
 ref/**
@@ -351,3 +354,5 @@ ref/**
 .github/prompts/*
 .github/skills/*
 *.md
+!docs/en-US/Compare-Assembly.md
+!docs/en-US/Test-AssemblyCompatibility.md

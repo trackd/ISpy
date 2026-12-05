@@ -10,7 +10,7 @@ internal static class TypeResolutionHelper {
         if (input is null)
             yield break;
 
-        if (input is PSObject psObject && psObject.BaseObject is not null) {
+        if (input is PSObject psObject && psObject.BaseObject is not null and not PSCustomObject) {
             foreach (ResolvedMethodTarget candidate in Resolve(psObject.BaseObject, methodName))
                 yield return candidate;
             yield break;
@@ -158,6 +158,10 @@ internal static class TypeResolutionHelper {
 
     private static bool TryGetPropertyValue(object target, string propertyName, out object? value) {
         value = null;
+        if (target is PSObject wrapper) {
+            value = wrapper.Properties[propertyName]?.Value;
+            return value is not null;
+        }
         Type type = target.GetType();
         PropertyInfo? property = ReflectionCache.GetProperty(type, propertyName);
         if (property is null)

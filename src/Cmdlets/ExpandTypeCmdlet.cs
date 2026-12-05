@@ -9,9 +9,8 @@ namespace ISpy.Cmdlets;
     typeof(ISpyDecompilationResult)
 )]
 [Alias("ent")]
-public class ExpandTypeCmdlet : PSCmdlet {
-    private readonly Dictionary<string, CSharpDecompiler> _decompilerCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly char[] TypeTickSeparator = ['`'];
+public class ExpandTypeCmdlet : PSCmdlet, IDisposable {
+    private readonly Dictionary<string, CSharpDecompiler> _decompilerCache = new(AssemblyInput.PathComparer);
 
     [Parameter(
         ValueFromPipeline = true,
@@ -66,6 +65,9 @@ public class ExpandTypeCmdlet : PSCmdlet {
     )]
     public SwitchParameter IncludeXml { get; set; }
 
+    [Parameter(HelpMessage = "Bypass the bounded default-source cache and decompile fresh source.")]
+    public SwitchParameter NoCache { get; set; }
+
     [Parameter(
         HelpMessage = "Custom decompiler settings to use when creating decompiler instances for decompilation"
     )]
@@ -77,6 +79,7 @@ public class ExpandTypeCmdlet : PSCmdlet {
     public CSharpDecompiler? Decompiler { get; set; }
 
     private bool ShouldPostProcessOutput => Decompiler is null && Settings is null;
+    private bool UseSourceCache => ShouldPostProcessOutput && !IncludeXml.IsPresent && !NoCache.IsPresent;
 
     protected override void ProcessRecord() {
         bool wroteResult = false;
@@ -143,6 +146,11 @@ public class ExpandTypeCmdlet : PSCmdlet {
             // InputObject parameter set: resolve input and attempt to decompile
             PSObject? inputPsObject = InputObject;
 
+            if (inputPsObject?.BaseObject is ISpyAssemblyChange change) {
+                WriteComparisonSource(change);
+                return;
+            }
+
             // If callers pipe ISpyTypeInfo or ISpyDecompilationResult by-value into InputObject
             // treat them as their respective parameter sets.
             if (inputPsObject?.BaseObject is ISpyTypeInfo pipedTypeInfo) {
@@ -183,7 +191,8 @@ public class ExpandTypeCmdlet : PSCmdlet {
             }
 
             string? inputFullName = inputPsObject?.BaseObject?.GetType()?.FullName;
-            string inputShortName = inputFullName is null ? string.Empty : inputFullName.Split(TypeTickSeparator, 2)[0];
+            int tick = inputFullName?.IndexOf('`') ?? -1;
+            string inputShortName = tick >= 0 ? inputFullName![..tick] : inputFullName ?? string.Empty;
             WriteVerbose($"Expand-Type ParameterSetName: {ParameterSetName}, input: {inputShortName}");
             object? resolvedInput = inputPsObject;
             if (PowerShellCommandResolver.TryGetCommandInfo(this, inputPsObject, out CommandInfo? resolvedCommand) && resolvedCommand is not null)
@@ -191,17 +200,9 @@ public class ExpandTypeCmdlet : PSCmdlet {
 
             if (string.IsNullOrEmpty(MethodName) && TryResolveTypeInput(resolvedInput!, out Type? resolvedType) && resolvedType is not null) {
                 string assemblyPath = ResolveAssemblyPath(resolvedType);
-                CSharpDecompiler? decompiler = GetDecompilerForAssembly(assemblyPath);
-                if (decompiler is null)
+                string? source = GetTypeSource(assemblyPath, GetFullTypeName(resolvedType));
+                if (source is null)
                     return;
-
-                string? source = ILSpyDecompiler.DecompileType(
-                    assemblyPath,
-                    new FullTypeName(GetFullTypeName(resolvedType)),
-                    showXmlDocumentation: IncludeXml.IsPresent,
-                    useUsingDeclarations: true,
-                    decompiler: decompiler
-                );
                 WriteDecompiledOutput(null, assemblyPath, source, resolvedType.FullName);
                 WriteVerbose($"Expand-Type resolved type: {resolvedType.FullName}");
                 wroteResult = true;
@@ -257,16 +258,9 @@ public class ExpandTypeCmdlet : PSCmdlet {
             if (string.IsNullOrEmpty(MethodName)) {
                 string assemblyPath = ResolveAssemblyPath(loadedType);
                 string fullTypeName = GetFullTypeName(loadedType);
-                CSharpDecompiler? decompiler = GetDecompilerForAssembly(assemblyPath);
-                if (decompiler is null)
+                string? source = GetTypeSource(assemblyPath, fullTypeName);
+                if (source is null)
                     return false;
-
-                string? source = ILSpyDecompiler.DecompileType(
-                    assemblyPath,
-                    new FullTypeName(fullTypeName),
-                    showXmlDocumentation: IncludeXml.IsPresent,
-                    useUsingDeclarations: true,
-                    decompiler: decompiler);
 
                 WriteDecompiledOutput(null, assemblyPath, source, fullTypeName);
                 return true;
@@ -288,16 +282,9 @@ public class ExpandTypeCmdlet : PSCmdlet {
         }
 
         if (string.IsNullOrEmpty(MethodName)) {
-            CSharpDecompiler? decompiler = GetDecompilerForAssembly(resolvedAssembly);
-            if (decompiler is null)
+            string? source = GetTypeSource(resolvedAssembly, TypeName);
+            if (source is null)
                 return false;
-
-            string? source = ILSpyDecompiler.DecompileType(
-                resolvedAssembly,
-                new FullTypeName(TypeName),
-                showXmlDocumentation: IncludeXml.IsPresent,
-                useUsingDeclarations: true,
-                decompiler: decompiler);
             WriteDecompiledOutput(null, resolvedAssembly, source, TypeName);
             return true;
         }
@@ -339,11 +326,10 @@ public class ExpandTypeCmdlet : PSCmdlet {
     }
 
     private void WriteResolvedMethod(ResolvedMethodTarget resolved) {
-        CSharpDecompiler? decompiler = GetDecompilerForAssembly(resolved.AssemblyPath);
-        if (decompiler is null)
+        string? source = GetSource(resolved.AssemblyPath, "M:" + resolved.Method.MetadataToken.ToString(CultureInfo.InvariantCulture),
+            decompiler => ILSpyDecompiler.DecompileMethod(resolved.Method, showXmlDocumentation: IncludeXml.IsPresent, decompiler: decompiler));
+        if (source is null)
             return;
-
-        string? source = ILSpyDecompiler.DecompileMethod(resolved.Method, showXmlDocumentation: IncludeXml.IsPresent, decompiler: decompiler);
 
         var result = new ISpyDecompilationResult {
             AssemblyPath = resolved.AssemblyPath,
@@ -359,7 +345,7 @@ public class ExpandTypeCmdlet : PSCmdlet {
             return;
         }
 
-        if (!string.IsNullOrEmpty(source)) {
+        if (source is { Length: > 0 }) {
             WriteFormattedSource(source, resolved.Method.DeclaringType?.FullName, resolved.AssemblyPath, resolved.Method);
         }
     }
@@ -398,16 +384,9 @@ public class ExpandTypeCmdlet : PSCmdlet {
 
             string assemblyPath = ResolveAssemblyPath(loadedType);
             string resolvedTypeName = GetFullTypeName(loadedType);
-            CSharpDecompiler? decompiler = GetDecompilerForAssembly(assemblyPath);
-            if (decompiler is null)
+            string? sourceByLoadedType = GetTypeSource(assemblyPath, resolvedTypeName);
+            if (sourceByLoadedType is null)
                 return false;
-
-            string? sourceByLoadedType = ILSpyDecompiler.DecompileType(
-                assemblyPath,
-                new FullTypeName(resolvedTypeName),
-                showXmlDocumentation: IncludeXml.IsPresent,
-                useUsingDeclarations: true,
-                decompiler: decompiler);
 
             WriteDecompiledOutput(null, assemblyPath, sourceByLoadedType, resolvedTypeName);
             return true;
@@ -419,16 +398,9 @@ public class ExpandTypeCmdlet : PSCmdlet {
             return false;
         }
 
-        CSharpDecompiler? typeDecompiler = GetDecompilerForAssembly(resolvedAssembly);
-        if (typeDecompiler is null)
+        string? source = GetTypeSource(resolvedAssembly, typeFullName);
+        if (source is null)
             return false;
-
-        string? source = ILSpyDecompiler.DecompileType(
-            resolvedAssembly,
-            new FullTypeName(typeFullName),
-            showXmlDocumentation: IncludeXml.IsPresent,
-            useUsingDeclarations: true,
-            decompiler: typeDecompiler);
 
         if (Metadata.IsPresent) {
             Assembly? asm = LoadAssembly(resolvedAssembly);
@@ -461,9 +433,9 @@ public class ExpandTypeCmdlet : PSCmdlet {
     }
 
     private void WriteResolvedMethods(IEnumerable<ResolvedMethodTarget> resolvedTargets) {
-        var methodsByAssembly = new Dictionary<string, List<MethodBase>>(StringComparer.OrdinalIgnoreCase);
-        var methodNamesByAssembly = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        var tokensByAssembly = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+        var methodsByAssembly = new Dictionary<string, List<MethodBase>>(AssemblyInput.PathComparer);
+        var methodNamesByAssembly = new Dictionary<string, List<string>>(AssemblyInput.PathComparer);
+        var tokensByAssembly = new Dictionary<string, HashSet<int>>(AssemblyInput.PathComparer);
 
         foreach (ResolvedMethodTarget resolved in resolvedTargets) {
             MethodBase method = resolved.Method;
@@ -498,15 +470,11 @@ public class ExpandTypeCmdlet : PSCmdlet {
 
             MethodBase firstMethod = entry.Value[0];
 
-            CSharpDecompiler? decompiler = GetDecompilerForAssembly(entry.Key);
-            if (decompiler is null)
+            string identity = "M:" + string.Join(",", entry.Value.Select(method => method.MetadataToken.ToString(CultureInfo.InvariantCulture)));
+            string? source = GetSource(entry.Key, identity, decompiler => ILSpyDecompiler.DecompileMethods(
+                entry.Value, showXmlDocumentation: IncludeXml.IsPresent, useUsingDeclarations: true, decompiler: decompiler));
+            if (source is null)
                 continue;
-
-            string? source = ILSpyDecompiler.DecompileMethods(
-                entry.Value,
-                showXmlDocumentation: IncludeXml.IsPresent,
-                useUsingDeclarations: true,
-                decompiler: decompiler);
 
             var result = new ISpyDecompilationResult {
                 AssemblyPath = entry.Key,
@@ -520,9 +488,79 @@ public class ExpandTypeCmdlet : PSCmdlet {
             if (Metadata.IsPresent) {
                 WriteObject(result);
             }
-            else if (!string.IsNullOrEmpty(source)) {
+            else if (source is { Length: > 0 }) {
                 WriteFormattedSource(source, firstMethod.DeclaringType?.FullName, entry.Key, firstMethod);
             }
+        }
+    }
+
+    private void WriteComparisonSource(ISpyAssemblyChange change) {
+        ISpySnapshot? snapshot = change.After ?? change.Before;
+        if (snapshot is not ISpyDeclarationSnapshot) {
+            WriteError(new ErrorRecord(new ArgumentException("Only type or member changes can be decompiled."),
+                "ComparisonEntityNotDecompilable", ErrorCategory.InvalidArgument, change));
+            return;
+        }
+
+        string assemblyPath = GetResolvedAssemblyPath(AssemblyInput.GetPath(change));
+        string cacheIdentity = "D:" + snapshot.Identity + ":" + MethodName;
+        if (UseSourceCache && DecompiledSourceCache.TryGet(assemblyPath, cacheIdentity, out string? cachedSource,
+            out DecompiledSourceCache.SourceMetadata? cachedMetadata) && cachedSource is not null && cachedMetadata is not null) {
+            WriteComparisonOutput(cachedSource, cachedMetadata.TypeName, assemblyPath,
+                cachedMetadata.MethodNames, cachedMetadata.Tokens);
+            return;
+        }
+        CSharpDecompiler? decompiler = GetDecompilerForAssembly(assemblyPath);
+        if (decompiler is null)
+            return;
+        IEntity? entity = ICSharpCode.Decompiler.Documentation.IdStringProvider.FindEntity(snapshot.Identity,
+            new SimpleTypeResolveContext(decompiler.TypeSystem.MainModule));
+        if (entity is null) {
+            WriteError(new ErrorRecord(new ArgumentException($"Declaration '{snapshot.Identity}' was not found."),
+                "ComparisonEntityNotFound", ErrorCategory.ObjectNotFound, snapshot.Identity));
+            return;
+        }
+
+        EntityHandle[] handles;
+        string[] methodNames;
+        if (!string.IsNullOrEmpty(MethodName) && entity is ITypeDefinition methodOwner) {
+            IMethod[] methods = [.. methodOwner.Methods.Where(method => !method.MetadataToken.IsNil
+                && string.Equals(method.Name, MethodName, StringComparison.OrdinalIgnoreCase))];
+            handles = [.. methods.Select(method => method.MetadataToken)];
+            methodNames = [.. methods.Select(method => method.Name)];
+            if (handles.Length == 0) {
+                WriteError(new ErrorRecord(new ArgumentException($"Method '{MethodName}' was not found."),
+                    "MethodNotFound", ErrorCategory.ObjectNotFound, MethodName));
+                return;
+            }
+        }
+        else {
+            handles = [entity.MetadataToken];
+            methodNames = entity is IMethod method ? [method.Name] : [];
+        }
+
+        string source = entity is ITypeDefinition type && string.IsNullOrEmpty(MethodName)
+            ? decompiler.DecompileTypeAsString(type.FullTypeName)
+            : decompiler.DecompileAsString(handles);
+        string? typeName = entity is ITypeDefinition definition ? definition.FullName : entity.DeclaringTypeDefinition?.FullName;
+        int[] tokens = [.. handles.Select(MetadataTokens.GetToken)];
+        if (UseSourceCache)
+            DecompiledSourceCache.Store(assemblyPath, cacheIdentity, source, decompiler,
+                new DecompiledSourceCache.SourceMetadata(typeName, Array.AsReadOnly(methodNames), Array.AsReadOnly(tokens)));
+        WriteComparisonOutput(source, typeName, assemblyPath, methodNames, tokens);
+    }
+
+    private void WriteComparisonOutput(string source, string? typeName, string assemblyPath,
+        IReadOnlyList<string> methodNames, IReadOnlyList<int> tokens) {
+        if (Metadata.IsPresent) {
+            WriteObject(new ISpyDecompilationResult {
+                AssemblyPath = assemblyPath, TypeName = typeName, Source = source, Success = true,
+                MethodNames = [.. methodNames],
+                MetadataTokens = [.. tokens]
+            });
+        }
+        else {
+            WriteFormattedSource(source, typeName, assemblyPath, method: null);
         }
     }
 
@@ -576,21 +614,55 @@ public class ExpandTypeCmdlet : PSCmdlet {
     private static string ResolveAssemblyPath(Type type)
         => type.Assembly.Location;
 
-    private static string GetFullTypeName(Type type)
-        => string.IsNullOrEmpty(type.FullName) ? type.Name : type.FullName;
+    private static string GetFullTypeName(Type type) {
+        if (type.IsGenericType && !type.IsGenericTypeDefinition)
+            type = type.GetGenericTypeDefinition();
+        return string.IsNullOrEmpty(type.FullName) ? type.Name : type.FullName;
+    }
+
+    private string? GetTypeSource(string assemblyPath, string typeName)
+        => GetSource(assemblyPath, "T:" + typeName,
+            decompiler => decompiler.DecompileTypeAsString(new FullTypeName(typeName)));
+
+    private string? GetSource(string assemblyPath, string identity, Func<CSharpDecompiler, string> decompile) {
+        string path = GetResolvedAssemblyPath(assemblyPath);
+        if (UseSourceCache && DecompiledSourceCache.TryGet(path, identity, out string? cached))
+            return cached;
+        CSharpDecompiler? decompiler = GetDecompilerForAssembly(path);
+        if (decompiler is null)
+            return null;
+        string source = decompile(decompiler);
+        if (UseSourceCache)
+            DecompiledSourceCache.Store(path, identity, source, decompiler);
+        return source;
+    }
+
+    protected override void EndProcessing() => Dispose();
+
+    public void Dispose() {
+        foreach (CSharpDecompiler decompiler in _decompilerCache.Values)
+            DecompilerFactory.Release(decompiler);
+        _decompilerCache.Clear();
+        GC.SuppressFinalize(this);
+    }
 
     private CSharpDecompiler? GetDecompilerForAssembly(string assemblyPath) {
         if (Decompiler is not null)
             return Decompiler;
 
         string normalizedPath = GetResolvedAssemblyPath(assemblyPath);
-        if (_decompilerCache.TryGetValue(normalizedPath, out CSharpDecompiler? cachedDecompiler))
-            return cachedDecompiler;
+        if (_decompilerCache.TryGetValue(normalizedPath, out CSharpDecompiler? cachedDecompiler)) {
+            if (DecompilerFactory.TryGetResolver(cachedDecompiler, out TrackedAssemblyResolver? resolver)
+                && resolver is not null && resolver.IsCurrent)
+                return cachedDecompiler;
+            _decompilerCache.Remove(normalizedPath);
+            DecompilerFactory.Release(cachedDecompiler);
+        }
 
         try {
             CSharpDecompiler created;
             if (Settings is not null) {
-                DecompilerSettings settings = Settings;
+                DecompilerSettings settings = Settings.Clone();
                 // ensure ShowXmlDocumentation is honored when requested
                 if (IncludeXml.IsPresent)
                     settings.ShowXmlDocumentation = true;
@@ -620,7 +692,7 @@ public class ExpandTypeCmdlet : PSCmdlet {
 #if NETSTANDARD2_0
         foreach (Assembly loaded in AppDomain.CurrentDomain.GetAssemblies()) {
             try {
-                if (string.Equals(loaded.Location, normalizedPath, StringComparison.OrdinalIgnoreCase))
+                if (AssemblyInput.PathComparer.Equals(loaded.Location, normalizedPath))
                     return loaded;
             }
             catch {
@@ -641,7 +713,7 @@ public class ExpandTypeCmdlet : PSCmdlet {
         }
 #else
         foreach (Assembly loaded in AssemblyLoadContext.Default.Assemblies) {
-            if (string.Equals(loaded.Location, normalizedPath, StringComparison.OrdinalIgnoreCase))
+            if (AssemblyInput.PathComparer.Equals(loaded.Location, normalizedPath))
                 return loaded;
         }
 
