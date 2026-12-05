@@ -1,6 +1,122 @@
 ﻿<Configuration>
   <ViewDefinitions>
     <View>
+      <Name>ISpyDifference</Name>
+      <ViewSelectedBy>
+        <TypeName>ISpy.Models.ISpyDifference</TypeName>
+        <TypeName>ISpy.Models.ISpyDetailedDifference</TypeName>
+      </ViewSelectedBy>
+      <TableControl><TableHeaders>
+        <TableColumnHeader><Label>ChangeKind</Label><Width>10</Width></TableColumnHeader>
+        <TableColumnHeader><Label>EntityKind</Label><Width>10</Width></TableColumnHeader>
+        <TableColumnHeader><Label>Change</Label><Width>14</Width></TableColumnHeader>
+        <TableColumnHeader><Label>Before</Label></TableColumnHeader>
+        <TableColumnHeader><Label>After</Label></TableColumnHeader>
+        <TableColumnHeader><Label>FullName</Label></TableColumnHeader>
+      </TableHeaders><TableRowEntries><TableRowEntry><TableColumnItems>
+        <TableColumnItem><PropertyName>ChangeKind</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>EntityKind</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>Change</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>Before</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>After</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>FullName</PropertyName></TableColumnItem>
+      </TableColumnItems></TableRowEntry></TableRowEntries></TableControl>
+    </View>
+    <View>
+      <Name>ISpyValueChange</Name>
+      <ViewSelectedBy>
+        <TypeName>ISpy.Models.ISpyValueChange</TypeName>
+        <TypeName>ISpy.Models.ISpyMappedValueChange</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>ChangeKind</Label><Width>10</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Before</Label></TableColumnHeader>
+          <TableColumnHeader><Label>After</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Path</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries><TableRowEntry><TableColumnItems>
+          <TableColumnItem><PropertyName>ChangeKind</PropertyName></TableColumnItem>
+          <TableColumnItem><PropertyName>Before</PropertyName></TableColumnItem>
+          <TableColumnItem><PropertyName>After</PropertyName></TableColumnItem>
+          <TableColumnItem><PropertyName>Path</PropertyName></TableColumnItem>
+        </TableColumnItems></TableRowEntry></TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>ISpyCompatibilityReport</Name>
+      <ViewSelectedBy><TypeName>ISpy.Models.ISpyCompatibilityReport</TypeName></ViewSelectedBy>
+      <ListControl><ListEntries><ListEntry><ListItems>
+        <ListItem><PropertyName>Status</PropertyName></ListItem>
+        <ListItem><PropertyName>HasBreakingChanges</PropertyName></ListItem>
+        <ListItem><PropertyName>RequiresReview</PropertyName></ListItem>
+        <ListItem><PropertyName>ReferencePath</PropertyName></ListItem>
+        <ListItem><PropertyName>DifferencePath</PropertyName></ListItem>
+        <ListItem><Label>Findings</Label><ScriptBlock>'{0} finding(s); inspect .Findings for changes' -f $_.Findings.Count</ScriptBlock></ListItem>
+      </ListItems></ListEntry></ListEntries></ListControl>
+    </View>
+    <View>
+      <Name>ISpyCompatibilityFinding</Name>
+      <ViewSelectedBy><TypeName>ISpy.Models.ISpyCompatibilityFinding</TypeName></ViewSelectedBy>
+      <TableControl><TableHeaders>
+        <TableColumnHeader><Label>Severity</Label></TableColumnHeader>
+        <TableColumnHeader><Label>Impact</Label></TableColumnHeader>
+        <TableColumnHeader><Label>Change</Label></TableColumnHeader>
+        <TableColumnHeader><Label>Declaration</Label></TableColumnHeader>
+      </TableHeaders><TableRowEntries><TableRowEntry><TableColumnItems>
+        <TableColumnItem><PropertyName>Severity</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>Impact</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>Message</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>Identity</PropertyName></TableColumnItem>
+      </TableColumnItems></TableRowEntry></TableRowEntries></TableControl>
+    </View>
+    <View>
+      <Name>ISpyAssemblyChangeWithSource</Name>
+      <ViewSelectedBy>
+        <TypeName>ISpy.Models.ISpyAssemblyChange.WithSource</TypeName>
+      </ViewSelectedBy>
+      <CustomControl>
+        <CustomEntries>
+          <CustomEntry>
+            <CustomItem>
+              <ExpressionBinding>
+                <ScriptBlock>'{0} {1} {2}' -f $_.ChangeKind, $_.EntityKind, $_.Identity</ScriptBlock>
+              </ExpressionBinding>
+              <NewLine />
+              <ExpressionBinding>
+                <ScriptBlock>if ($null -ne $_.SourceDiff) { $_.SourceDiff.UnifiedDiff }</ScriptBlock>
+              </ExpressionBinding>
+              <NewLine />
+            </CustomItem>
+          </CustomEntry>
+        </CustomEntries>
+      </CustomControl>
+    </View>
+    <View>
+      <Name>ISpyAssemblyChange</Name>
+      <ViewSelectedBy>
+        <TypeName>ISpy.Models.ISpyAssemblyChange</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>ChangeKind</Label></TableColumnHeader>
+          <TableColumnHeader><Label>EntityKind</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Identity</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>ChangeKind</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>EntityKind</PropertyName></TableColumnItem>
+              <TableColumnItem>
+                <ScriptBlock>if ($_.Identity.Length -gt 1 -and $_.Identity[1] -eq ':') { $_.Identity.Substring(2) } else { $_.Identity }</ScriptBlock>
+              </TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
       <Name>ISpyDependencyInfo</Name>
       <ViewSelectedBy>
         <TypeName>ISpy.Models.ISpyDependencyInfo</TypeName>

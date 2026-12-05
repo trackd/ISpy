@@ -17,12 +17,8 @@ $buildparams = @{
     File          = Join-Path $PSScriptRoot 'ISpy.build.ps1'
     Task          = 'All'
     Result        = 'Result'
-    Safe          = $true
 }
-if (-not (Get-Module -ListAvailable -Name InvokeBuild)) {
-    Install-Module -Name InvokeBuild -Scope CurrentUser -Force -AllowClobber
-}
-Import-Module InvokeBuild -ErrorAction Stop
+$moduleImports = @(& (Join-Path $PSScriptRoot '.github/Install-BuildDependencies.ps1'))
 
 if ($task) {
     $buildparams.Task = $task
@@ -31,14 +27,14 @@ elseif ($BuildAndTestOnly) {
     $buildparams.Task = 'BuildAndTest'
 }
 
-if (-not $env:CI) {
-    # this is just so the dll doesn't get locked on and i can rebuild without restarting terminal
-    $sb = {
-        param($bp)
-        Invoke-Build @bp
+$worker = {
+    param($parameters, $moduleImports)
+    $ErrorActionPreference = 'Stop'
+    foreach ($module in $moduleImports) {
+        Import-Module -Name $module -ErrorAction Stop
     }
-    pwsh -NoProfile -Command $sb -args $buildparams
+    Invoke-Build @parameters
 }
-else {
-    Invoke-Build @buildparams
-}
+$powerShellPath = Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })
+& $powerShellPath -NoProfile -NonInteractive -Command $worker -args $buildparams, $moduleImports
+if ($LASTEXITCODE -ne 0) { throw "Module build failed (exit $LASTEXITCODE)." }

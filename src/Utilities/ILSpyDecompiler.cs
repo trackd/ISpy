@@ -29,7 +29,7 @@ internal static class ILSpyDecompiler {
 
             if (assemblyPath is null)
                 assemblyPath = methodAssemblyPath;
-            else if (!string.Equals(assemblyPath, methodAssemblyPath, StringComparison.OrdinalIgnoreCase))
+            else if (!AssemblyInput.PathComparer.Equals(assemblyPath, methodAssemblyPath))
                 throw new InvalidOperationException("All methods must come from the same assembly to decompile together.");
 
             int metadataToken = method.MetadataToken;

@@ -45,23 +45,107 @@ Install-Module ISpy
 Import-Module .\output\ISpy.psd1
 ```
 
+Build dependency minimums are defined in `requirements.psd1`. `./build.ps1` builds both targets,
+generates help and runs tests; `./build.ps1 -Task Package` packs the validated output.
+PowerShell 7.6's PSResourceGet accepts newer installed versions and restores missing minimums into `.tools/Modules`,
+preferring `https://pwsh.gallery/index.json` with PSGallery as the fallback.
+Builds import the resolved module paths in a separate PowerShell process.
+Test results are retained in `artifacts/test-results` and packages in `artifacts/packages`.
+
+GitHub Actions runs build/tests on Windows, Linux and macOS for pushes and pull requests,
+including a Windows PowerShell 5.1 compatibility check on Windows. The manual **Release minor**
+workflow increments the minor version; **Release bugfix (+1 build)** increments the third component.
+Both select a version above the manifest and stable gallery versions, validate first, then commit
+the version, publish the package and create a GitHub release. Configure `PSGALLERY_API_KEY` and
+allow the release job to push the version commit to the default branch before dispatching.
+
 ## Cmdlets
 
 This module exposes the following cmdlets for assembly analysis and decompilation:
 
 | Cmdlet | Purpose |
 | -------- | --------- |
-| [Expand-Type](docs/en-us/Expand-Type.md) | Decompile specific methods or show type source (interactive) |
-| [Export-DecompiledSource](docs/en-us/Export-DecompiledSource.md) | Export decompiled types to files with namespace organization |
-| [Get-AssemblyInfo](docs/en-us/Get-AssemblyInfo.md) | Assembly metadata and information |
-| [Get-DecompiledSource](docs/en-us/Get-DecompiledSource.md) | Decompile types (returns an object per type) |
-| [Get-Dependency](docs/en-us/Get-Dependency.md) | Assembly dependency mapping |
-| [Get-Type](docs/en-us/Get-Type.md) | List and filter types within assemblies |
-| [New-Decompiler](docs/en-us/New-Decompiler.md) | Create configured `CSharpDecompiler` instances |
-| [New-DecompilerSetting](docs/en-us/New-DecompilerSetting.md) | Creates a configurable `DecompilerSettings` |
-| [New-DecompilerFormattingOption](docs/en-us/New-DecompilerFormattingOption.md) | Creates a configurable `CSharpFormattingOptions` |
+| [Compare-Assembly](docs/en-US/Compare-Assembly.md) | Compare member declarations, method bodies, assembly metadata and dependency references |
+| [Expand-Type](docs/en-US/Expand-Type.md) | Decompile specific methods or show type source (interactive) |
+| [Export-DecompiledSource](docs/en-US/Export-DecompiledSource.md) | Export decompiled types to files with namespace organization |
+| [Get-AssemblyInfo](docs/en-US/Get-AssemblyInfo.md) | Assembly metadata and information |
+| [Get-DecompiledSource](docs/en-US/Get-DecompiledSource.md) | Decompile types (returns an object per type) |
+| [Get-Dependency](docs/en-US/Get-Dependency.md) | Assembly dependency mapping |
+| [Get-Type](docs/en-US/Get-Type.md) | List and filter types within assemblies |
+| [New-Decompiler](docs/en-US/New-Decompiler.md) | Create configured `CSharpDecompiler` instances |
+| [New-DecompilerSetting](docs/en-US/New-DecompilerSetting.md) | Creates a configurable `DecompilerSettings` |
+| [New-DecompilerFormattingOption](docs/en-US/New-DecompilerFormattingOption.md) | Creates a configurable `CSharpFormattingOptions` |
+| [Test-AssemblyCompatibility](docs/en-US/Test-AssemblyCompatibility.md) | Assess public API changes for dependency-upgrade validation |
 
 ## Examples
+
+`Expand-Type` reuses default decompiled source in a bounded cache for repeated interactive calls.
+It checks the assembly and resolved dependencies for changes before reuse. Use `-NoCache` to
+decompile afresh; custom settings, supplied decompilers and XML documentation bypass this cache.
+
+### Inspect a library upgrade
+
+For a dependency-update gate, assess metadata rules and export typed evidence:
+
+```powershell
+$report = Test-AssemblyCompatibility ./old/Library.dll ./new/Library.dll -ErrorAction Stop
+$report.Findings | Select-Object Severity, Impact, RuleId, Identity, Message
+$report.Findings.Changes | Format-Table Subject, Before, After
+ConvertTo-Json -InputObject $report -Depth 50 -EnumsAsStrings | Set-Content ./compatibility.json
+if ($report.HasBreakingChanges -or $report.RequiresReview) { throw 'Library update requires review.' }
+```
+
+Compare matching framework assets from both package versions. The report distinguishes detected
+binary/source breaks from changes needing review; it does not prove behavioral or serialization compatibility.
+Findings default to focused typed changes. Use `-IncludeMetadata` for complete snapshots/evidence,
+or `-IncludeInformation` for routine version/addition findings. The report schema is version 2.
+Use `Compare-Assembly` for the underlying inventory and source diffs:
+
+```powershell
+$changes = Compare-Assembly ./old/Library.dll ./new/Library.dll -IncludeSource
+$changes
+$changes | Where-Object Identity -Like '*Calculate*' | ForEach-Object Differences | Format-Table EntityKind, Change, Before, After, FullName
+```
+
+Results contain typed before/after snapshots, enum change kinds, stable declaration identities, and property-level
+differences with typed old/new values. Method snapshots expose parameter types, optional/default values, ref/out/params,
+return types, nullability and generic constraints. Type snapshots include complete member contracts keyed by identity,
+including properties, accessors, fields and attributes. Metadata is the default. With `-IncludeSource`, decompiled C#
+is available in each snapshot's `Source` property and `SourceDiff` contains unified diff text plus typed hunks/lines.
+Terminal output renders familiar `---`/`+++` headers, `@@` ranges and `+`/`-` line changes automatically.
+The structured `SourceDiff.Hunks` remain available to tools; `SourceDiff.UnifiedDiff` provides plain diff text for export.
+
+For developer tools and AI upgrade reviews, compare the public metadata contract without decompiling bodies:
+
+```powershell
+$changes = @(Compare-Assembly ./old/Library.dll ./new/Library.dll -ErrorAction Stop)
+$model = $changes | Where-Object Identity -EQ 'T:MyLibrary.Customer'
+$model.After.Members['P:MyLibrary.Customer.Name'].Type
+ConvertTo-Json -InputObject $changes -Depth 50 -EnumsAsStrings | Set-Content ./changes.json
+$changes | Where-Object Identity -EQ 'P:MyLibrary.Customer.Name' | Expand-Type
+```
+
+`SchemaVersion`, comparison mode and visibility scope accompany every result. `Differences` exposes metadata-based enums, qualified names and typed targets. Add `-IncludeMetadata` for diagnostic JSON Pointer
+paths into the before/after snapshots, so consumers can process changes without parsing C# or display text.
+`HasMetadataChanges` and `HasSourceChanges` distinguish contract metadata from source changes. This compares selected
+metadata and optional decompiled C#; it does not prove binary equivalence or classify compatibility.
+See [comparison schema and scope](docs/en-US/Compare-Assembly.md).
+
+### Pipe runtime objects to assembly commands
+
+```powershell
+[System.Web.HttpUtility].Assembly | Get-AssemblyInfo
+[System.Web.HttpUtility] | Get-Dependency
+Get-Command Get-Item | New-Decompiler
+Get-Module ISpy | Get-Type
+```
+
+Assembly path parameters accept strings, `FileInfo`, reflection assemblies, types, members and modules,
+binary cmdlets (including resolved aliases), binary PowerShell modules, and ISpy assembly/type/source results.
+Records with `AssemblyPath`, `FilePath`, `Path`, `PSPath` or `FullName` are also supported.
+Assembly commands operate on the containing assembly; select a specific type with `-TypeName` or `-TypeNames`.
+`Get-Type` retains its existing behavior of describing a piped runtime `Type` directly.
+Assemblies without a file location and script modules cannot be analyzed as assembly files.
 
 ### Expand just one method (small, focused output)
 
@@ -140,9 +224,17 @@ $Settings = New-DecompilerSetting @options
 ```
 
 
-see  `docs/en-us/` for more examples.
+see  `docs/en-US/` for more examples.
 
 ## Development
+
+The project targets `netstandard2.0` and `net10.0` with C# 14. The netstandard build uses
+[PolySharp](https://www.nuget.org/packages/PolySharp) as a private source generator for compiler polyfills,
+including ranges, init-only members and nullable attributes. It adds no runtime DLL. Shared text processing
+uses spans and memory slices from the existing runtime dependencies; APIs that require newer runtimes
+retain target-specific implementations.
+
+Target assemblies are prefetched into memory. Decompiler settings are cloned before applying this loading policy; caller-owned settings are preserved.
 
 ### Project Structure
 
@@ -153,7 +245,7 @@ ISpy/
 │   ├── Models/             # Data transfer objects
 │   └── Utilities/          # Helper classes
 ├── tests/                  # Pester test suite
-├── docs/en-us/             # PowerShell help documentation
+├── docs/en-US/             # PowerShell help documentation
 ├── output/                 # Built module package
 └── build.ps1               # Build script
 ```

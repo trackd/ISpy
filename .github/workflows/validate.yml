@@ -1,0 +1,74 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Module version selected by the release workflow
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh -NoLogo -NoProfile -NonInteractive -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  validate:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set release version
+        if: inputs.version != ''
+        env:
+          MODULE_VERSION: ${{ inputs.version }}
+        run: ./.github/Set-ModuleVersion.ps1 -Version $env:MODULE_VERSION
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install build dependencies
+        run: |
+          if ($PSVersionTable.PSVersion -lt [version]'7.6') { throw 'The core module requires PowerShell 7.6 or newer.' }
+          ./.github/Install-BuildDependencies.ps1
+      - name: Build and test
+        run: ./build.ps1 -Configuration Release
+      - name: Windows PowerShell compatibility
+        if: runner.os == 'Windows'
+        run: |
+          powershell.exe -NoProfile -NonInteractive -File ./.github/Test-WindowsPowerShell.ps1
+          if ($LASTEXITCODE) { throw 'Windows PowerShell compatibility failed.' }
+      - name: Attach test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-${{ matrix.os }}
+          path: artifacts/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Package module
+        if: matrix.os == 'ubuntu-latest'
+        run: ./build.ps1 -Task Package
+      - name: Retain module package
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ispy-module
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error

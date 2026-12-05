@@ -5,7 +5,6 @@ param(
     [switch]$SkipHelp,
     [switch]$SkipTests
 )
-Write-Host "$($PSBoundParameters.GetEnumerator())" -ForegroundColor Cyan
 
 $modulename = [System.IO.Path]::GetFileName($PSCommandPath) -replace '\.build\.ps1$'
 
@@ -21,8 +20,11 @@ $script:folders = @{
 }
 
 task Clean {
+    $workspacePath = [IO.Path]::GetFullPath($folders.ProjectRoot)
+    $outputPath = [IO.Path]::GetFullPath($folders.OutputPath)
+    if ($outputPath -ne [IO.Path]::Combine($workspacePath, 'output')) { throw 'Refusing to clean outside the module output directory.' }
     if (Test-Path $folders.OutputPath) {
-        Remove-Item -Path $folders.OutputPath -Recurse -Force -ErrorAction 'Ignore'
+        Remove-Item -LiteralPath $outputPath -Recurse -Force -ErrorAction Stop
     }
     New-Item -Path $folders.OutputPath -ItemType Directory -Force | Out-Null
 }
@@ -67,12 +69,8 @@ task GenerateHelp -if (-not $SkipHelp) {
         Write-Warning "Documentation path not found at: $($folders.DocsPath)"
         return
     }
-    if (-not (Get-Module -ListAvailable -Name Microsoft.PowerShell.PlatyPS)) {
-        Write-Host '    Installing Microsoft.PowerShell.PlatyPS...' -ForegroundColor Yellow
-        Install-Module -Name Microsoft.PowerShell.PlatyPS -Scope CurrentUser -Force -AllowClobber
-    }
-
-    Import-Module Microsoft.PowerShell.PlatyPS -ErrorAction Stop
+    $requirements = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'requirements.psd1')
+    Import-Module Microsoft.PowerShell.PlatyPS -MinimumVersion $requirements.'Microsoft.PowerShell.PlatyPS' -ErrorAction Stop
 
     $modulePath = Join-Path $folders.OutputPath ($folders.ModuleName + '.psd1')
     if (-not (Test-Path $modulePath)) {
@@ -237,7 +235,7 @@ task GenerateHelp -if (-not $SkipHelp) {
         return [string]::Join([Environment]::NewLine, $lines)
     }
 
-    function Sync-CommandParameterDocs {
+    function Sync-CommandParameterDoc {
         param(
             [Parameter(Mandatory)]
             [string]$CommandName,
@@ -263,8 +261,8 @@ task GenerateHelp -if (-not $SkipHelp) {
         Set-Content -Path $DocPath -Value $updated -NoNewline
     }
 
-    Sync-CommandParameterDocs -CommandName 'New-DecompilerSetting' -DocPath (Join-Path $folders.DocsPath 'New-DecompilerSetting.md')
-    Sync-CommandParameterDocs -CommandName 'New-DecompilerFormattingOption' -DocPath (Join-Path $folders.DocsPath 'New-DecompilerFormattingOption.md')
+    Sync-CommandParameterDoc -CommandName 'New-DecompilerSetting' -DocPath (Join-Path $folders.DocsPath 'New-DecompilerSetting.md')
+    Sync-CommandParameterDoc -CommandName 'New-DecompilerFormattingOption' -DocPath (Join-Path $folders.DocsPath 'New-DecompilerFormattingOption.md')
 
     $helpOutputPath = Join-Path $folders.OutputPath 'en-US'
     New-Item -Path $helpOutputPath -ItemType Directory -Force | Out-Null
@@ -290,12 +288,31 @@ task Test -if (-not $SkipTests) {
         Write-Warning "Test directory not found at: $($folders.TestPath)"
         return
     }
+    $requirements = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'requirements.psd1')
+    Import-Module Pester -MinimumVersion $requirements.Pester -ErrorAction Stop
     $pesterConfig = New-PesterConfiguration
     # $pesterConfig.Output.Verbosity = 'Detailed'
     $pesterConfig.Run.Path = $folders.TestPath
     $pesterConfig.Run.Throw = $true
+    $pesterConfig.Run.PassThru = $true
+    $pesterConfig.TestResult.Enabled = $true
+    $pesterConfig.TestResult.OutputPath = Join-Path $PSScriptRoot 'artifacts/test-results/pester.xml'
+    New-Item (Join-Path $PSScriptRoot 'artifacts/test-results') -ItemType Directory -Force | Out-Null
     $pesterConfig.Debug.WriteDebugMessages = $false
-    Invoke-Pester -Configuration $pesterConfig
+    $result = Invoke-Pester -Configuration $pesterConfig
+    if ($result.TotalCount -eq 0) { throw 'No tests were discovered.' }
+}
+
+task Package {
+    $requirements = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'requirements.psd1')
+    Import-Module Microsoft.PowerShell.PSResourceGet -MinimumVersion $requirements.'Microsoft.PowerShell.PSResourceGet'
+    $manifestPath = Join-Path $folders.OutputPath 'ISpy.psd1'
+    $manifest = Test-ModuleManifest $manifestPath -ErrorAction Stop
+    $expectedVersion = (Get-Module (Join-Path $folders.ModuleSourcePath 'ISpy.psd1') -ListAvailable).Version
+    if ($manifest.Version -ne $expectedVersion) { throw 'Built and source manifest versions differ.' }
+    $packagePath = Join-Path $PSScriptRoot 'artifacts/packages'
+    New-Item $packagePath -ItemType Directory -Force | Out-Null
+    Compress-PSResource -Path $folders.OutputPath -DestinationPath $packagePath -PassThru -ErrorAction Stop
 }
 
 task CleanAfter {
@@ -308,4 +325,4 @@ task CleanAfter {
 
 
 task All -Jobs Clean, Build, ModuleFiles, GenerateHelp, CleanAfter, Test
-task BuildAndTest -Jobs Clean, Build, ModuleFiles, CleanAfter #, Test
+task BuildAndTest -Jobs Build, ModuleFiles, GenerateHelp, CleanAfter, Test

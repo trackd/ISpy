@@ -20,6 +20,8 @@ New-Decompiler [-Path] <String> [-LanguageVersion <LanguageVersion>] [-RemoveDea
 
 ## DESCRIPTION
 
+Target assemblies are prefetched into memory. Decompiler settings are cloned before applying this loading policy; caller-owned settings are preserved.
+
 The `New-Decompiler` cmdlet creates and configures a `CSharpDecompiler` instance that can be used for advanced decompilation scenarios. This cmdlet is useful when you need fine-grained control over the decompilation process or want to reuse a decompiler instance across multiple operations.
 
 ## EXAMPLES
@@ -49,6 +51,17 @@ PS C:\> New-Decompiler -Path './output/lib/ICSharpCode.Decompiler.dll' -RemoveDe
 This command configures the decompiler to remove dead code and stores.  
 
 ## PARAMETERS
+
+### -DecompilerSettings
+
+Use an existing ICSharpCode.Decompiler.DecompilerSettings object, such as one returned by New-DecompilerSetting. When provided, its settings take precedence over LanguageVersion, RemoveDeadCode and RemoveDeadStores.
+
+```yaml
+Type: DecompilerSettings
+Required: False
+Position: Named
+Accept pipeline input: False
+```
 
 ### -Path
 

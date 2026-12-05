@@ -14,14 +14,18 @@ Resolves methods, cmdlets, and types from pipeline input and streams decompiled 
 ## SYNTAX
 
 ```powershell
-Expand-Type [[-InputObject] <PSObject>] [-Path <String>] [-TypeName <String>] [-MethodName <String>] [-Metadata] [-IncludeXml] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
+Expand-Type [[-InputObject] <PSObject>] [-Path <String>] [-TypeName <String>] [-MethodName <String>] [-Metadata] [-IncludeXml] [-NoCache] [-Settings <DecompilerSettings>] [-Decompiler <CSharpDecompiler>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
 
 `Expand-Type` accepts a variety of inputs from the pipeline and resolves them to types or method targets for decompilation. Supported input forms include `System.Reflection.MethodBase`, `PSMethod` (method group adapters), `CommandInfo` (cmdlet/alias), `Type`, delegates, and collections of these objects. When method targets are identified the cmdlet decompiles them (grouping by assembly when appropriate) and emits the resulting C# source.
 
+ISpyAssemblyChange results from Compare-Assembly are also accepted. Type and member changes are resolved by stable metadata identity without loading the target assembly for execution. Added or modified declarations use DifferencePath; removed declarations use ReferencePath. This works with the default metadata-only comparison results and allows source inspection only for changes that need review.
+
 This cmdlet is useful for interactively inspecting implementations discovered via tab-completion, `Get-Command`, `Get-ChildItem`, or other pipeline-producing commands.
+
+Default decompiled source is memoized within a bounded process cache. Repeated interactive calls avoid rebuilding a decompiler when the target and resolved dependency MVIDs remain unchanged. First use still performs decompilation. Use NoCache for a fresh read, or supply your own Decompiler for explicit session control. Constructed runtime generic types are decompiled through their generic definitions; method collections retain their original ordering and output grouping. PowerShell note-property wrappers with Method or Value are supported alongside reflection wrappers.
 
 ## EXAMPLES
 
@@ -75,9 +79,42 @@ Includes XML documentation comments in the emitted decompiled source. By default
 
 ## PARAMETERS
 
+### -NoCache
+
+Bypass the bounded default-source cache and decompile fresh source. Default source is cached as immutable text with target, dependency and forwarding-facade file length/write-time and MVID checks. Changed, missing or unreadable files invalidate the entry; unresolved dependencies prevent caching. MVID checks also detect rebuilt DLLs copied with preserved lengths and timestamps. The cache retains at most 64 entries and two million UTF-16 characters. Caller-supplied Settings or Decompiler and IncludeXml bypass this cache automatically. Caller-owned decompilers are never disposed by Expand-Type.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -InputType
+
+An ISpyTypeInfo returned by Get-Type. Uses its AssemblyPath and TypeName to decompile the selected type, or matching methods when MethodName is supplied. Accepts pipeline input by value or property name in the TypeInfo parameter set.
+
+```yaml
+Type: ISpyTypeInfo
+Required: False
+Position: Named
+Accept pipeline input: True (ByValue, ByPropertyName)
+```
+
+### -DecompilationInput
+
+An ISpyDecompilationResult returned by Get-DecompiledSource. Emits its source, or passes through the result when Metadata is present. Accepts pipeline input by value or property name in the DecompilationResult parameter set.
+
+```yaml
+Type: ISpyDecompilationResult
+Required: False
+Position: Named
+Accept pipeline input: True (ByValue, ByPropertyName)
+```
+
 ### -InputObject
 
-The input object to resolve. Accepts `PSObject`, `MethodBase`, `PSMethod`, `CommandInfo`, `Type`, delegates, and collections of these. Accepts pipeline input by value.
+The input object to resolve. Accepts `PSObject`, `MethodBase`, `PSMethod`, `CommandInfo`, `Type`, delegates, ISpyAssemblyChange, and collections of these. Accepts pipeline input by value. For comparison results, only type and member changes can be decompiled; assembly attributes, identity and dependency changes have structured snapshots instead.
 
 ```yaml
 Type: PSObject

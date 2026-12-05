@@ -63,6 +63,39 @@ This command reuses a pre-created decompiler to export selected types.
 
 ## PARAMETERS
 
+### -Namespace
+
+Export only types in this namespace when TypeNames is omitted. Matching ignores case.
+
+```yaml
+Type: String
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -CreateNamespaceDirectories
+
+Create subdirectories for namespace segments beneath OutputPath. Directory creation and file writes honor WhatIf and Confirm.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
+### -Force
+
+Overwrite existing source files. This switch does not bypass WhatIf or Confirm.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+Accept pipeline input: False
+```
+
 ### -Path
 
 Specifies the path to the .NET assembly file to decompile and export. This can be a DLL, EXE, or any valid .NET assembly format.

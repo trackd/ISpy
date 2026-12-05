@@ -12,6 +12,7 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
         HelpMessage = "Path to the assembly file to decompile")]
     [ValidateNotNullOrEmpty]
     [Alias("AssemblyPath", "PSPath", "FilePath")]
+    [AssemblyPathTransformation]
     public string? Path { get; set; }
 
     [Parameter(
@@ -72,10 +73,6 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
                 return;
 
             string resolvedOutputDir = GetUnresolvedProviderPathFromPSPath(outputPathInput);
-            if (!Directory.Exists(resolvedOutputDir)) {
-                WriteVerbose($"Creating output directory: {resolvedOutputDir}");
-                Directory.CreateDirectory(resolvedOutputDir);
-            }
 
             WriteVerbose($"Loading assembly: {resolvedAssembly}");
 
@@ -108,6 +105,9 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
                             skippedFiles++;
                         }
                     }
+                    catch (PipelineStoppedException) {
+                        throw;
+                    }
                     catch (Exception ex) {
                         WriteError(new ErrorRecord(
                             ex,
@@ -139,6 +139,9 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
                         else {
                             skippedFiles++;
                         }
+                    }
+                    catch (PipelineStoppedException) {
+                        throw;
                     }
                     catch (Exception ex) {
                         WriteWarning($"Failed to decompile type {type.FullName}: {ex.Message}");
@@ -185,22 +188,6 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
                 ? System.IO.Path.Combine(outputDirectory, type.Namespace.Replace('.', System.IO.Path.DirectorySeparatorChar), fileName)
                 : System.IO.Path.Combine(outputDirectory, fileName);
 
-            if (CreateNamespaceDirectories.IsPresent && !string.IsNullOrEmpty(type.Namespace)) {
-                string? namespaceDir = System.IO.Path.GetDirectoryName(filePath);
-                if (string.IsNullOrEmpty(namespaceDir)) {
-                    return new ISpyExportResult {
-                        TypeName = type.FullName,
-                        FilePath = filePath,
-                        Success = false,
-                        Message = "Could not derive namespace directory path"
-                    };
-                }
-
-                if (!Directory.Exists(namespaceDir)) {
-                    Directory.CreateDirectory(namespaceDir);
-                }
-            }
-
             if (File.Exists(filePath) && !Force.IsPresent) {
                 return new ISpyExportResult {
                     TypeName = type.FullName,
@@ -211,7 +198,16 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
             }
 
             if (ShouldProcess(filePath, "Write decompiled file")) {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(filePath)!);
                 File.WriteAllText(filePath, decompiledCode);
+            }
+            else {
+                return new ISpyExportResult {
+                    TypeName = type.FullName,
+                    FilePath = filePath,
+                    Success = false,
+                    Message = "Export declined by ShouldProcess"
+                };
             }
 
             return new ISpyExportResult {
@@ -220,6 +216,9 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
                 Success = true,
                 Message = "Exported successfully"
             };
+        }
+        catch (PipelineStoppedException) {
+            throw;
         }
         catch (Exception ex) {
             return new ISpyExportResult {
@@ -232,5 +231,5 @@ public class ExportDecompiledSourceCmdlet : PSCmdlet {
     }
 
     private static string GetSafeFileName(string fileName) =>
-        string.Join("_", fileName.Split(System.IO.Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+        FileNameUtility.Create(fileName.AsSpan(), default);
 }

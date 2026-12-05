@@ -13,6 +13,7 @@ public class GetDecompiledSourceCmdlet : PSCmdlet {
     )]
     [ValidateNotNullOrEmpty]
     [Alias("AssemblyPath", "PSPath", "FilePath")]
+    [AssemblyPathTransformation]
     public string? Path { get; set; }
 
     [Parameter(
@@ -122,12 +123,12 @@ public class GetDecompiledSourceCmdlet : PSCmdlet {
             }
             else {
                 // Decompile all types in the assembly
-                var results = new List<ISpyDecompilationResult>();
-                foreach (ITypeDefinition type in decompiler.TypeSystem.MainModule.TypeDefinitions.Where(t => !(t.Name.Length > 0 && t.Name[0] == '<'))) {
+                foreach (ITypeDefinition type in decompiler.TypeSystem.MainModule.TypeDefinitions) {
+                    if (type.Name.Length > 0 && type.Name[0] == '<')
+                        continue;
                     ISpyDecompilationResult result = CreateDecompilationResultForType(decompiler, resolvedPath, type);
-                    results.Add(result);
+                    WriteObject(result);
                 }
-                WriteObject(results, true);
             }
         }
         catch (PipelineStoppedException) {
@@ -148,15 +149,21 @@ public class GetDecompiledSourceCmdlet : PSCmdlet {
     private static ISpyDecompilationResult CreateDecompilationResultForType(CSharpDecompiler decompiler, string assemblyPath, ITypeDefinition type) {
         try {
             string source = decompiler.DecompileTypeAsString(type.FullTypeName);
-            string[] methodNames = [.. type.Methods.Where(m => !m.IsCompilerGenerated()).Select(m => m.Name)];
-            int[] metadataTokens = [.. type.Methods.Where(m => !m.IsCompilerGenerated()).Select(m => m.MetadataToken.GetHashCode())];
+            var methodNames = new List<string>();
+            var metadataTokens = new List<int>();
+            foreach (IMethod method in type.Methods) {
+                if (method.IsCompilerGenerated())
+                    continue;
+                methodNames.Add(method.Name);
+                metadataTokens.Add(MetadataTokens.GetToken(method.MetadataToken));
+            }
             return new ISpyDecompilationResult {
                 AssemblyPath = assemblyPath,
                 TypeName = type.FullName,
                 Source = source,
                 Success = !string.IsNullOrEmpty(source),
-                MethodNames = methodNames,
-                MetadataTokens = metadataTokens,
+                MethodNames = methodNames.ToArray(),
+                MetadataTokens = metadataTokens.ToArray(),
             };
         }
         catch {

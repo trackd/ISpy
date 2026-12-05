@@ -12,6 +12,7 @@ public class GetTypeCmdlet : PSCmdlet {
     )]
     [Alias("AssemblyPath", "FullName", "FilePath")]
     [ValidateNotNullOrEmpty]
+    [AssemblyPathTransformation]
     public string? Path { get; set; }
 
     [Parameter(
@@ -79,19 +80,13 @@ public class GetTypeCmdlet : PSCmdlet {
                         return;
                     }
 
-                    string? candidatePath = pipelineValue switch {
-                        string s => s,
-                        FileInfo fi => fi.FullName,
-                        _ => null
-                    };
+                    string candidatePath = AssemblyInput.GetPath(InputObject);
 
-                    if (candidatePath is not null) {
-                        string? resolvedInputPath = ResolveAssemblyPath(candidatePath);
-                        if (resolvedInputPath is null)
-                            return;
+                    string? resolvedInputPath = ResolveAssemblyPath(candidatePath);
+                    if (resolvedInputPath is null)
+                        return;
 
-                        EnumerateTypesFromAssembly(resolvedInputPath, criteria);
-                    }
+                    EnumerateTypesFromAssembly(resolvedInputPath, criteria);
 
                     return;
 
