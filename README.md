@@ -91,12 +91,39 @@ Export-DecompiledSource ./Library.dll ./source -CreateNamespaceDirectories
 ## Choose source formatting
 
 ```powershell
-$format = New-DecompilerFormattingOption -IndentationString '  ' -MethodBraceStyle EndOfLine
-$settings = New-DecompilerSetting -CSharpFormattingOptions $format -AlwaysUseBraces
-[Math]::Truncate | Expand-Type -Settings $settings
+# Settings and formatting
+$formatSplat = @{
+    # Stroustrup-ish formatting
+    ClassBraceStyle              = 'EndOfLine'
+    IndentationString            = '  '
+    MethodBraceStyle             = 'EndOfLine'
+    NewLineAferIndexerOpenBracket = 'NewLine'
+    StatementBraceStyle          = 'EndOfLine'
+    ChainedMethodCallWrapping    = 'WrapAlways'
+    InterfaceBraceStyle          = 'EndOfLine'
+    StructBraceStyle             = 'EndOfLine'
+    EnumBraceStyle               = 'EndOfLine'
+    ConstructorBraceStyle        = 'EndOfLine'
+}
+$options = @{
+    FileScopedNamespaces    = $true
+    AlwaysUseBraces         = $true
+    CSharpFormattingOptions = New-DecompilerFormattingOption @formatSplat
+}
+$settings = New-DecompilerSetting @options
+[System.Console]::Write | Expand-Type -Settings $settings
 ```
 
-Custom settings use standard decompiler formatting instead of the concise `Expand-Type` default. For syntax highlighting, optionally pipe source text to `Format-TextMate` from [TextMate](https://github.com/trackd/TextMate).
+Custom settings use standard decompiler formatting instead of the concise `Expand-Type` default. To use the decompiler's defaults without further customization:
+
+```powershell
+[System.Console]::Write | Expand-Type -Settings (New-DecompilerSetting)
+
+# Add this to your profile to use these settings for every Expand-Type call.
+$PSDefaultParameterValues['Expand-Type:Settings'] = New-DecompilerSetting
+```
+
+For syntax highlighting, optionally pipe source text to `Format-TextMate` from [TextMate](https://github.com/trackd/TextMate).
 
 ## Command help
 
