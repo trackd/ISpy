@@ -2,6 +2,12 @@
 
 Inspect .NET libraries from PowerShell: view C# source, find types, list references, and review library upgrades.
 
+ISpy pairs with [TextMate](https://github.com/trackd/TextMate), my PowerShell module for syntax highlighting. Use them together to read decompiled C# with highlighting:
+
+```powershell
+[Math]::Truncate | Expand-Type | Format-TextMate
+```
+
 ## Install
 
 ```powershell
