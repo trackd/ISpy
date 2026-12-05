@@ -1,6 +1,19 @@
 ﻿<Configuration>
   <ViewDefinitions>
     <View>
+      <Name>ISpyCompatibilityChange</Name>
+      <ViewSelectedBy><TypeName>ISpy.Models.ISpyCompatibilityChange</TypeName></ViewSelectedBy>
+      <TableControl><TableHeaders>
+        <TableColumnHeader><Label>Subject</Label></TableColumnHeader>
+        <TableColumnHeader><Label>Before</Label></TableColumnHeader>
+        <TableColumnHeader><Label>After</Label></TableColumnHeader>
+      </TableHeaders><TableRowEntries><TableRowEntry><TableColumnItems>
+        <TableColumnItem><PropertyName>Subject</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>Before</PropertyName></TableColumnItem>
+        <TableColumnItem><PropertyName>After</PropertyName></TableColumnItem>
+      </TableColumnItems></TableRowEntry></TableRowEntries></TableControl>
+    </View>
+    <View>
       <Name>ISpyDifference</Name>
       <ViewSelectedBy>
         <TypeName>ISpy.Models.ISpyDifference</TypeName>

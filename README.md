@@ -43,7 +43,7 @@ Compare public and protected APIs between two versions of the same library:
 ```powershell
 $changes = Compare-Assembly ./old/Library.dll ./new/Library.dll
 $changes
-$changes.Differences | Format-Table ChangeKind, EntityKind, Change, Before, After, FullName
+$changes.Differences
 ```
 
 Add `-IncludeSource` for method-body changes and git-style source diffs. Add `-IncludeAll` to inspect private and internal declarations. Generated implementation types are excluded from the default public API view.
@@ -53,7 +53,7 @@ For a compatibility assessment, use `Test-AssemblyCompatibility`:
 ```powershell
 $report = Test-AssemblyCompatibility ./old/Library.dll ./new/Library.dll -ErrorAction Stop
 $report.Findings
-$report.Findings.Changes | Format-Table Subject, Before, After
+$report.Findings.Changes
 ```
 
 `HasBreakingChanges` identifies detected breaking changes. `RequiresReview` identifies changes needing closer inspection. Neither result replaces testing your application. Compare assemblies built for the same target framework and keep their required dependencies available.
